@@ -38,6 +38,8 @@ Acceptance:
 
 Write `docs/feasibility.md` from real runs on this Mac: seconds per image and peak memory at float32 and float16, whether black images appear, seconds per SR-MPGD iteration, score before and after, original and fixed perceptual term on at least five images. Set the defaults in `config.py` from these results. If the fixed perceptual term brings nothing, remove it and VGG16.
 
+This task downloads the VGG16 weights if they are absent (about 0.53 GB, part of the download the user approved for this phase): `https://download.pytorch.org/models/vgg16-397923af.pth` into `models/torch/checkpoints/`. Measurements already recorded in `docs/feasibility-results.json` stay valid, so only run what is missing.
+
 Acceptance:
 - Every number in the file comes from a run in this task.
 - Defaults in `config.py` match the conclusion written in the file.

@@ -18,6 +18,7 @@ backend/qrimage/
   generation/generate.py    ControlNet generation
   generation/improve.py     SR-MPGD on an existing image
   generation/third_party/diffqrcoder/   reused code
+  feasibility.py            GPU measurements behind docs/feasibility.md
   storage.py                outputs/ folder
   jobs.py                   queue and GPU worker
   api.py                    FastAPI app
@@ -68,6 +69,37 @@ The code sits on an exact grid of `module_px` pixels, because the SR-MPGD loss s
 - `score = round(100 * successful_reads / total_reads)`.
 - Condition names: `full`, `half`, `small`, `blur`, `jpeg`, `rotate`, `perspective`, `low_contrast`. `scoring/conditions.py` exposes them, in this order, as `CONDITIONS`: each has `name` and `label`, and calling it on a PIL image returns a new PIL image.
 - Reader names: `apple_vision`, `zxing`, `wechat`. `scoring/readers.py` exposes them, in this order, as `READERS`: each has `name`, and calling it on a PIL image returns the list of decoded strings, empty when nothing is found or the reader fails.
+
+## Models
+
+`generation/models.py`:
+
+- `download_models(on_progress=None)` fetches what is missing into `models/`, and makes no network call when nothing is. `on_progress(downloaded_bytes, total_bytes)` covers the files still to fetch.
+- `models_ready() -> bool` checks the files on disk only.
+- `load_pipeline(precision=None)` returns a `StableDiffusionControlNetPipeline` on `mps`, with no safety checker, reading `models/` only. It raises `ModelsMissingError` rather than downloading. `precision` is `float32` or `float16`, and defaults to `config.PRECISION`.
+
+## Generation
+
+`generation/generate.py`:
+
+- `GenerationParams(steps, guidance_scale, controlnet_scale, negative_prompt)` is a frozen dataclass. Its defaults come from `config.py`.
+- `generate(pipeline, spec, prompt, seed, params=GenerationParams(), on_step=None, cancel=None)` returns a PIL image of `spec.canvas` pixels per side. The same seed and parameters give the same image.
+- `on_step(step, total_steps)` is called after each step, with `step` going from 1 to `total_steps`.
+- `cancel` is a `threading.Event`. Once it is set, the current step finishes and `generate` raises `GenerationCancelled`.
+- `check_request(prompt, seed, params)` raises `ValueError` on input `generate` would refuse, without needing the pipeline.
+
+`./qr try "<prompt>" --content "<text>" [--seed N]` saves a run of one image in `outputs/` and prints its path, seed, score and duration. The duration covers generation only, not the model load or the scoring.
+
+## Improvement
+
+`generation/improve.py`, on the SR-MPGD loop of DiffQRCoder:
+
+- `ImprovementParams(iterations, learning_rate, scanning_weight)` is a frozen dataclass. Its defaults come from `config.py`.
+- `improve(pipeline, spec, image, params=ImprovementParams(), on_step=None, cancel=None)` returns a PIL image of the same size. It stops early when no module is in error, so `on_step` may end before the total. The result never has more module errors than `image`.
+- `on_step` and `cancel` work as in `generate`, and a cancel raises the same `GenerationCancelled`.
+- `check_improvement(spec, image, params)` raises `ValueError` on input `improve` would refuse.
+- `module_errors(image, spec) -> int` counts the modules too bright or too dark for the code. It runs on the CPU, without the pipeline.
+- There is no perceptual term and no VGG16: `docs/feasibility.md` shows that it brought nothing.
 
 ## Storage
 
