@@ -8,7 +8,7 @@ export function Gallery({
   onOpen,
 }: {
   gallery: GalleryState;
-  onOpen: (image: RunImage) => void;
+  onOpen: (image: RunImage, images: RunImage[]) => void;
 }) {
   return (
     <section aria-label="Results" className="space-y-4">
@@ -35,7 +35,7 @@ export function Gallery({
           >
             <button
               type="button"
-              onClick={() => onOpen(image)}
+              onClick={() => onOpen(image, gallery.images)}
               className="block w-full cursor-pointer text-left hover:bg-neutral-100"
             >
               {/* The backend serves the file itself: next/image would only re-encode it. */}
@@ -45,7 +45,16 @@ export function Gallery({
                 alt={`Generated image ${image.id}`}
                 className="aspect-square w-full object-cover"
               />
-              <span className="block px-2 py-1 text-sm font-medium">Score {image.score}</span>
+              {/* The tag is drawn by CSS: the text of the tile stays its score. */}
+              <span
+                className={`block px-2 py-1 text-sm font-medium ${
+                  image.improved_from
+                    ? "after:ml-2 after:text-emerald-700 after:content-['Improved']"
+                    : ""
+                }`}
+              >
+                Score {image.score}
+              </span>
             </button>
           </li>
         ))}

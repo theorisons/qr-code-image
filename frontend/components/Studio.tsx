@@ -3,19 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { JobEvent, JobRequest, RunImage, SystemStatus } from "../lib/api.ts";
-import { api } from "../lib/api.ts";
+import { api, messageOf } from "../lib/api.ts";
 import { followJob } from "../lib/events.ts";
 import type { GalleryState } from "../lib/gallery.ts";
 import { applyJobEvent, newGallery } from "../lib/gallery.ts";
+import { imageVersions, withImproved } from "../lib/improvement.ts";
 import { Gallery } from "./Gallery.tsx";
 import { History } from "./History.tsx";
 import { ImageDetails } from "./ImageDetails.tsx";
 import type { RunStatus } from "./RunForm.tsx";
 import { RunForm } from "./RunForm.tsx";
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+import { useImprovement } from "./useImprovement.ts";
 
 export function Studio() {
   const [system, setSystem] = useState<SystemStatus | null>(null);
@@ -23,10 +21,12 @@ export function Studio() {
   const [status, setStatus] = useState<RunStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [gallery, setGallery] = useState<GalleryState | null>(null);
-  const [openImage, setOpenImage] = useState<RunImage | null>(null);
+  const [opened, setOpened] = useState<{ image: RunImage; images: RunImage[] } | null>(null);
   const [view, setView] = useState<"new" | "history">("new");
   const jobId = useRef<string | null>(null);
   const stopFollowing = useRef<(() => void) | null>(null);
+  const { improvement, improved, improve, cancel: cancelImprovement, dismiss } = useImprovement();
+  const open = (image: RunImage, images: RunImage[]) => setOpened({ image, images });
 
   const load = useCallback(() => {
     api.getSystem().then(
@@ -134,11 +134,28 @@ export function Studio() {
             onCancel={cancel}
           />
         </div>
-        {gallery && <Gallery gallery={gallery} onOpen={setOpenImage} />}
+        {gallery && (
+          <Gallery
+            gallery={{ ...gallery, images: withImproved(gallery.images, improved) }}
+            onOpen={open}
+          />
+        )}
       </div>
       {/* Mounted on each visit, so the list includes the runs made since the last one. */}
-      {view === "history" && <History onOpen={setOpenImage} />}
-      {openImage && <ImageDetails image={openImage} onClose={() => setOpenImage(null)} />}
+      {view === "history" && <History onOpen={open} improved={improved} />}
+      {opened && (
+        <ImageDetails
+          image={opened.image}
+          versions={imageVersions(opened.image, withImproved(opened.images, improved))}
+          improvement={improvement}
+          onImprove={() => void improve(opened.image)}
+          onCancelImprovement={() => void cancelImprovement()}
+          onClose={() => {
+            setOpened(null);
+            dismiss();
+          }}
+        />
+      )}
     </div>
   );
 }

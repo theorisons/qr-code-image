@@ -131,6 +131,10 @@ export class ApiError extends Error {
   }
 }
 
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 async function errorDetail(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();

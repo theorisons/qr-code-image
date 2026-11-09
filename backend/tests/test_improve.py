@@ -10,7 +10,7 @@ import torch
 from diffusers.image_processor import VaeImageProcessor
 from PIL import Image
 
-from qrimage import config
+from qrimage import config, jobs, storage
 from qrimage.generation import models
 from qrimage.generation.generate import GenerationCancelled, GenerationParams, generate
 from qrimage.generation.improve import ImprovementParams, check_improvement, improve, module_errors
@@ -416,3 +416,42 @@ def test_gpu_cancel_from_another_thread_stops_within_two_iterations(gpu_pipeline
     assert steps_when_cancelled, "the cancel signal was never sent"
     assert steps[-1] - steps_when_cancelled[0] <= 2, steps
     assert steps == list(range(1, steps[-1] + 1))
+
+
+@pytest.mark.gpu
+def test_gpu_an_improvement_job_saves_a_new_scored_version(
+    gpu_pipeline, gpu_spec, gpu_image, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(config, "OUTPUTS_DIR", tmp_path / "outputs")
+    before = jobs._score_image(gpu_image, GPU_CONTENT)
+    run_id = storage.create_run(GPU_CONTENT, GPU_PROMPT, 1, {"ec": "H"})
+    storage.save_image(run_id, "000", gpu_image, 1234, {"ec": "H"}, before.to_dict(), 1.0)
+    original = storage.image_path(run_id, "000")
+    original_bytes = original.read_bytes()
+
+    # The real improver and scorer, on the worker threads the server uses.
+    manager = jobs.JobManager(pipeline_loader=lambda: gpu_pipeline)
+    try:
+        job = manager.submit_improvement(
+            run_id, "000", ImprovementParams(iterations=GPU_ITERATIONS)
+        )
+        events = list(job.events())
+    finally:
+        manager.shutdown()
+
+    assert events[-1] == {"type": "job_done"}, events[-1]
+    improved = next(event["image"] for event in events if event["type"] == "image_ready")
+    assert improved["id"] == "000-improved"
+    assert improved["improved_from"] == "000"
+    assert improved["report"]["total_reads"] == 24
+    assert improved["report"]["expected"] == GPU_CONTENT
+    assert improved["score"] == improved["report"]["score"]
+    print(f"score: {before.score} -> {improved['score']}")
+
+    assert original.read_bytes() == original_bytes
+    run = storage.read_run(run_id)
+    assert {image["id"] for image in run["images"]} == {"000", "000-improved"}
+    with Image.open(storage.image_path(run_id, "000-improved")) as stored:
+        result = stored.convert("RGB")
+    assert result.size == (gpu_spec.canvas, gpu_spec.canvas)
+    assert module_errors(result, gpu_spec) <= module_errors(gpu_image, gpu_spec)

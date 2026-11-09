@@ -24,7 +24,7 @@ from qrimage.generation.generate import (
     check_request,
     generate,
 )
-from qrimage.generation.improve import ImprovementParams, improve
+from qrimage.generation.improve import ImprovementParams, check_improvement, improve
 from qrimage.qr import QrSpec, build_qr
 
 _LAST_EVENTS = {"job_done", "job_cancelled", "job_error"}
@@ -231,7 +231,8 @@ class JobManager:
         """Queue an improvement of one image, saved as `<image_id>-improved`.
 
         Raises storage.NotFoundError on an unknown image, and ValueError on a
-        malformed id or an image that is already an improved version.
+        malformed id, an image that is already an improved version, or input
+        `improve` would refuse, before anything is queued.
         """
         if self._stopped:
             raise RuntimeError("The job manager has been shut down")
@@ -243,6 +244,7 @@ class JobManager:
         spec = _build_spec(run["content"], source["parameters"].get("ec", "H"))
         with Image.open(path) as opened:
             original = opened.convert("RGB")
+        check_improvement(spec, original, params)
 
         def produce(pipeline: Any, on_step: StepCallback, cancel: threading.Event) -> Image.Image:
             return self._improver(pipeline, spec, original, params, on_step, cancel)

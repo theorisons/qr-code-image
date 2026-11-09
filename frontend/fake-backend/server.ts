@@ -82,6 +82,8 @@ export interface FakeOptions {
   /** A job stops with job_error after this many images. */
   failAfterImages: number | null;
   errorMessage: string;
+  /** An improvement stops with job_error and this message, after one step. */
+  improvementError: string | null;
   /** Past runs that exist from the start. */
   runs: SeedRun[];
 }
@@ -94,6 +96,7 @@ const DEFAULT_OPTIONS: FakeOptions = {
   setupError: null,
   failAfterImages: null,
   errorMessage: "The GPU ran out of memory",
+  improvementError: null,
   runs: [],
 };
 
@@ -527,6 +530,12 @@ export class FakeBackend {
       { ...source.parameters, improvement: IMPROVEMENT },
     );
     const plan: PlannedEvent[] = [{ event: { type: "job_started", total: 1 } }];
+    if (this.options.improvementError !== null) {
+      plan.push(this.progress(0, 1, IMPROVEMENT.iterations), {
+        event: { type: "job_error", message: this.options.improvementError },
+      });
+      return plan;
+    }
     for (let step = 1; step <= IMPROVEMENT.iterations; step += 1) {
       plan.push(this.progress(0, step, IMPROVEMENT.iterations));
     }
