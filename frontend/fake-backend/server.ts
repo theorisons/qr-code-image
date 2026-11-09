@@ -4,7 +4,7 @@
 //
 // Routes under /__fake/ exist only here and let a test drive it:
 //   POST /__fake/reset     clear everything and apply options (see FakeOptions)
-//   POST /__fake/release   with hold on, let the running job go on: {"until": "<event type>"}
+//   POST /__fake/release   with hold on, let the running job or download go on: {"until": "<event type>"}
 //                          stops after the next event of that type, {} releases all of it
 //   POST /__fake/drop      cut every open event stream, as a network failure would
 //   GET  /__fake/routes    the /api routes served, as [{method, path}]
@@ -71,7 +71,7 @@ export interface SeedRun {
 }
 
 export interface FakeOptions {
-  /** Keep jobs waiting until /__fake/release lets them go on. */
+  /** Keep jobs and model downloads waiting until /__fake/release lets them go on. */
   hold: boolean;
   delayMs: number;
   /** Successful reads out of 24 for each new image, in turn. */
@@ -648,11 +648,7 @@ export class FakeBackend {
     );
     const job = this.createJob("", plan);
     this.setup = job;
-    const play = () => {
-      this.emitNext(job);
-      if (job.plan.length > 0) this.later(play);
-    };
-    this.later(play);
+    this.enqueue(job);
     return job;
   }
 

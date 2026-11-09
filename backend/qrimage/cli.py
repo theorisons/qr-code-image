@@ -22,9 +22,16 @@ DEMO_CONTENT = "https://example.com"
 DEMO_PROMPT = "a watercolor painting of a forest"
 
 
-def not_implemented(args: argparse.Namespace) -> int:
-    print(f"qr {args.command}: not implemented yet", file=sys.stderr)
-    return 1
+def run_start(args: argparse.Namespace) -> int:
+    from qrimage import launcher
+
+    return launcher.start()
+
+
+def run_stop(args: argparse.Namespace) -> int:
+    from qrimage import launcher
+
+    return launcher.stop()
 
 
 def format_score_table(report: "ScoreReport") -> str:
@@ -178,10 +185,10 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("start", help="start the backend and the frontend").set_defaults(
-        run=not_implemented
+        run=run_start
     )
     commands.add_parser("stop", help="stop the backend and the frontend").set_defaults(
-        run=not_implemented
+        run=run_stop
     )
 
     score = commands.add_parser("score", help="score an image against its expected content")

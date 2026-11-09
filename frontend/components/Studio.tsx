@@ -11,9 +11,11 @@ import { imageVersions, withImproved } from "../lib/improvement.ts";
 import { Gallery } from "./Gallery.tsx";
 import { History } from "./History.tsx";
 import { ImageDetails } from "./ImageDetails.tsx";
+import { ModelSetup } from "./ModelSetup.tsx";
 import type { RunStatus } from "./RunForm.tsx";
 import { RunForm } from "./RunForm.tsx";
 import { useImprovement } from "./useImprovement.ts";
+import { useModelSetup } from "./useModelSetup.ts";
 
 export function Studio() {
   const [system, setSystem] = useState<SystemStatus | null>(null);
@@ -26,6 +28,9 @@ export function Studio() {
   const jobId = useRef<string | null>(null);
   const stopFollowing = useRef<(() => void) | null>(null);
   const { improvement, improved, improve, cancel: cancelImprovement, dismiss } = useImprovement();
+  const modelsMissing = system !== null && !system.models_ready;
+  const { setup, retry: retrySetup } = useModelSetup(modelsMissing);
+  const settingUp = modelsMissing && setup.phase !== "done";
   const open = (image: RunImage, images: RunImage[]) => setOpened({ image, images });
 
   const load = useCallback(() => {
@@ -124,11 +129,14 @@ export function Studio() {
       </nav>
       {/* Only hidden, so that a running job and the filled form are still there on return. */}
       <div hidden={view !== "new"} className="space-y-8">
-        <div className="max-w-xl">
+        <div className="max-w-xl space-y-4">
+          {settingUp && <ModelSetup setup={setup} onRetry={retrySetup} />}
           <RunForm
             defaults={system.defaults}
             maxCount={system.max_count}
             status={status}
+            locked={settingUp}
+            machine={system}
             error={error}
             onGenerate={generate}
             onCancel={cancel}

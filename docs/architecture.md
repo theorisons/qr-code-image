@@ -23,10 +23,12 @@ backend/qrimage/
   jobs.py                   queue and GPU worker
   api.py                    FastAPI app
   cli.py                    command-line entry points
+  launcher.py               ./qr start and ./qr stop
 backend/tests/
 frontend/                   Next.js 16, TypeScript, Tailwind
 outputs/                    generated runs (git-ignored)
 models/                     downloaded weights (git-ignored)
+.run/                       lock and process ids of ./qr start (git-ignored)
 ```
 
 Backend: `127.0.0.1:8765`. Frontend: `127.0.0.1:3765`. The backend allows CORS from the frontend origin only.
@@ -156,19 +158,23 @@ A run is unreadable when its `run.json` is missing, corrupt or lacks a field. An
 
 ## Frontend
 
-`frontend/` needs Node 24 or later, which runs TypeScript directly. From there: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test` for the tests that need no browser, and `npm run test:e2e` for the browser tests in `tests/e2e/`. Those need `npx playwright install chromium` once, run headless one at a time, and start the fake backend on 8766 and `npm run dev` on 3765 pointed at it. They refuse to reuse a server already on those ports.
+`./install.sh` asks for Node 20.9 or later, which is enough to build and serve the frontend. It records what it did in `frontend/node_modules/.install-stamp` and `frontend/.next/.install-stamp`, and skips those steps until `frontend/` changes. It needs 10 GB free.
+
+Working on `frontend/` needs Node 24 or later, which runs TypeScript directly. From there: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test` for the tests that need no browser, and `npm run test:e2e` for the browser tests in `tests/e2e/`. Those need `npx playwright install chromium` once, run headless one at a time, and start the fake backend on 8766 and `npm run dev` on 3765 pointed at it. They refuse to reuse a server already on those ports.
 
 - `lib/api.ts` holds the types of this file and `createApiClient(baseUrl = API_URL)`, whose calls throw `ApiError` with `status` and the `detail` of the backend. `status` is 0 when the backend cannot be reached. `api` is the default client. `API_URL` is `NEXT_PUBLIC_API_URL`, by default the backend above.
 - `image.url` is relative: use `api.imageUrl(image)` and `api.downloadUrl(image)`.
 - `lib/events.ts` has `followJob(jobId, {onEvent, onConnectionError})` and `followSetup(...)`, which return a function that stops following. They end by themselves on the last event, and skip what was already delivered when the connection comes back.
 - `fake-backend/server.ts` stands in for the backend in tests: `npm run fake-backend`, on `127.0.0.1:8766` or `FAKE_BACKEND_PORT`, or `new FakeBackend().listen(port)`. It uses no GPU and no dependency. `backend/tests/test_fake_backend.py` compares it with the real API, so a change to a route or an event must be made in both.
 - `components/Studio.tsx` loads `GET /api/system`, runs a job and hands its state to `components/RunForm.tsx`. The form's rules are in `lib/run-form.ts`, apart from React.
+- `RunForm` takes `machine`, the `ram_gib`, `preset` and `seconds_per_image` of `GET /api/system`, and shows the generation time in `data-testid="run-estimate"`: `count * seconds_per_image * steps / defaults.steps`, since `seconds_per_image` was measured at the default steps. It leaves out the model load, and is hidden while the count or the steps are invalid or `seconds_per_image` is `null`. Each warning is a `data-testid="load-warning"` and never blocks a run. `LOAD_THRESHOLDS` of `lib/run-form.ts` holds the thresholds: a warning above 8 images, above 50 steps, and on a preset whose `min_ram_gib` is under 32 (the 16 GB preset) or with no preset at all, whatever the count and the steps.
+- When `GET /api/system` says models are missing, `Studio` follows `GET /api/setup/events` through `components/useModelSetup.ts` and shows `components/ModelSetup.tsx` (`data-testid="setup"`, with `setup-status` and `setup-bar`) above `RunForm`, whose `locked` prop disables every field and button until `job_done`. On `job_error` or a lost connection it shows `setup-error` and "Try again", which connects again and so retries the download, or joins it if it is still running. `lib/setup.ts` holds its state, apart from React.
 - `components/Gallery.tsx` shows the progress and images of the job. `lib/gallery.ts` holds its state, apart from React: `applyJobEvent(gallery, event)` returns the next state, with `images` always in the order of `read_run`. A lost connection counts as a `job_error`.
 - `Gallery` takes `onOpen(image, images)`, called when an image is clicked, with the images it shows. `components/ImageDetails.tsx`, with `image` and `onClose`, is the modal large view: score, table of conditions and readers, download of the original PNG. Its cells carry `data-condition`, `data-reader` and `data-status`, and `wrong_content` also shows what was read.
 - `ImageDetails` also takes `versions` (`{original, improved}`), `improvement`, `onImprove` and `onCancelImprovement`. An original with no improved version offers "Improve". Once both versions exist it shows them side by side, in `data-testid="comparison"` with `comparison-before`, `comparison-after` and their `comparison-score`, and offers no further improvement, though the backend would accept one. `improve-status` is the text of the job and `improve-error` its failure.
 - `components/useImprovement.ts` runs one improvement at a time, for `Studio`, and goes on when the details view closes: opening the image again shows its progress. It returns `improved`, the versions made in this session. `lib/improvement.ts` holds the rest, apart from React: `applyImprovementEvent(state, event)`, `withImproved(images, improved)`, which merges them into a list in the order of `read_run`, and `imageVersions(image, images)`. `Studio` merges them into the live gallery and `History`, which takes `improved`, into its runs.
 - `components/History.tsx` is the view behind the "History" button of `Studio`, which keeps the form and the running job while it shows. `History` loads `GET /api/runs` on each visit, and takes `onOpen(image)` like `Gallery`. A run's image count leaves out improved versions. It is made of `RunList`, with `runs` and `onReopen(run)`, and `ReopenedRun`, with `run`, `onOpen` and `onBack`, which shows the images of the list's run through `Gallery`, using `galleryFromRun(run)` of `lib/gallery.ts`. Rows carry `data-testid="history-run"` and `data-run-id`, an empty list `data-testid="history-empty"`.
-- Routes under `/__fake/` exist only on the fake. `POST /__fake/reset` clears it and takes `FakeOptions`, such as `hold`, `successfulReads`, `failAfterImages`, `improvementError`, `modelsReady` and `runs`. With `hold`, a job waits for `POST /__fake/release`, where `{"until": "image_ready"}` plays it up to and including its next event of that type and `{}` plays the rest. A score is set through its successful reads out of 24.
+- Routes under `/__fake/` exist only on the fake. `POST /__fake/reset` clears it and takes `FakeOptions`, such as `hold`, `successfulReads`, `failAfterImages`, `improvementError`, `modelsReady` and `runs`. With `hold`, a job or a model download waits for `POST /__fake/release`, where `{"until": "image_ready"}` plays it up to and including its next event of that type and `{}` plays the rest. A score is set through its successful reads out of 24.
 
 ## Job events
 
@@ -189,6 +195,12 @@ Every job ends with exactly one of `job_done`, `job_cancelled` or `job_error`, s
 - A `Job` has `id`, `run_id` and `finished`. `events()` yields every event from the first, blocking, until the last. `read_events(after=0, timeout=None)` returns the events after the first `after`, and an empty list if `timeout` seconds pass without one.
 
 `./qr demo [--count N]` runs a real batch of `N` images, 2 by default, in its own process, without the server. It prints the run folder, then one line per event as it comes, and exits with 0 only after `job_done`.
+
+## Start and stop
+
+`./qr start` stays in the foreground. It starts both servers on `127.0.0.1`, each in its own process group, waits until both ports answer, then opens the page. Ctrl-C, `./qr stop` or a closed terminal stop both: SIGTERM, then SIGKILL after 8 seconds. If one server exits, the other is stopped and `start` exits with 1.
+
+`start` holds a lock on `.run/start.lock` for as long as it lives, and keeps the process ids in `.run/servers.json`. A second `start` exits with 1 and says it is already running. `start` also exits with 1 when the frontend is not built or another program holds a port, and it never touches that program. If `start` dies without stopping its servers, the next `start` or `stop` stops them. `stop` when nothing runs prints `Not running.` and exits with 0.
 
 ## RAM presets
 

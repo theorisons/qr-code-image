@@ -1,6 +1,6 @@
 // The rules of the run form, apart from React so they can be tested on their own.
 
-import type { ErrorCorrection, JobRequest, RunParameters } from "./api.ts";
+import type { ErrorCorrection, JobRequest, RunParameters, SystemStatus } from "./api.ts";
 
 export const DEFAULT_COUNT = 2;
 const MAX_SEED = 2 ** 32 - 1;
@@ -23,6 +23,12 @@ export const CONTENT_BYTES: Record<ErrorCorrection, { comfortable: number; most:
   Q: { comfortable: 46, most: 74 },
   H: { comfortable: 34, most: 58 },
 };
+
+// Above these, the form warns that the Mac will be slow. See docs/architecture.md.
+export const LOAD_THRESHOLDS = { count: 8, steps: 50, lowRamPresetBelowGib: 32 };
+
+/** What the backend says about this Mac that the load of a run depends on. */
+export type MachineLoad = Pick<SystemStatus, "ram_gib" | "preset" | "seconds_per_image">;
 
 /** Inputs hold text, so what is being typed stays as it is until the form is sent. */
 export interface FormValues {
@@ -126,4 +132,79 @@ export function contentWarning(content: string, ec: ErrorCorrection): string | n
     return `This content is long (${bytes} bytes), so the QR code gets denser and harder to hide. Shorter content gives better images.`;
   }
   return null;
+}
+
+function usableCount(values: FormValues, maxCount: number): number | null {
+  const count = wholeNumber(values.count);
+  return count !== null && count >= 1 && count <= maxCount ? count : null;
+}
+
+function usableSteps(values: FormValues): number | null {
+  const steps = wholeNumber(values.steps);
+  return steps !== null && steps >= 1 ? steps : null;
+}
+
+/**
+ * Seconds of generation for this run, or null when the form or the Mac gives no basis for one.
+ * `seconds_per_image` was measured at the default steps, and the time follows the steps.
+ */
+export function estimateSeconds(
+  values: FormValues,
+  defaults: RunParameters,
+  machine: MachineLoad,
+  maxCount: number,
+): number | null {
+  const count = usableCount(values, maxCount);
+  const steps = usableSteps(values);
+  if (count === null || steps === null || machine.seconds_per_image === null) {
+    return null;
+  }
+  return (count * machine.seconds_per_image * steps) / defaults.steps;
+}
+
+/** A duration as the form shows it. The measured times vary too much for a finer one. */
+export function formatDuration(seconds: number): string {
+  const unit = seconds < 3600 ? 10 : 60;
+  const rounded = Math.round(seconds / unit) * unit;
+  if (rounded < 60) {
+    return "less than a minute";
+  }
+  const minutes = Math.floor(rounded / 60);
+  if (minutes >= 60) {
+    const rest = minutes % 60;
+    return `about ${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}`;
+  }
+  const rest = rounded % 60;
+  return `about ${minutes} min${rest ? ` ${rest} s` : ""}`;
+}
+
+/** One message for each thing about this run that would slow the Mac too much. */
+export function loadWarnings(
+  values: FormValues,
+  machine: MachineLoad,
+  maxCount: number,
+): string[] {
+  const warnings: string[] = [];
+  const count = usableCount(values, maxCount);
+  if (count !== null && count > LOAD_THRESHOLDS.count) {
+    warnings.push(
+      `${count} images is a large batch, and the Mac will stay slow until it ends. Keep to ${LOAD_THRESHOLDS.count} or fewer if you need the Mac meanwhile.`,
+    );
+  }
+  const steps = usableSteps(values);
+  if (steps !== null && steps > LOAD_THRESHOLDS.steps) {
+    warnings.push(
+      `${steps} steps is a lot: each image takes longer, and the Mac will stay slow until the run ends. Keep to ${LOAD_THRESHOLDS.steps} or fewer if you need the Mac meanwhile.`,
+    );
+  }
+  if (machine.preset === null) {
+    warnings.push(
+      `This Mac has ${machine.ram_gib} GB of RAM, below what this tool needs, so a run will fail.`,
+    );
+  } else if (machine.preset.min_ram_gib < LOAD_THRESHOLDS.lowRamPresetBelowGib) {
+    warnings.push(
+      `This Mac has ${machine.ram_gib} GB of RAM, so a run takes most of it. Close other apps first. The estimate comes from a 64 GB Mac, and a run may take longer here.`,
+    );
+  }
+  return warnings;
 }

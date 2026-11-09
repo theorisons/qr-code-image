@@ -7,6 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MODELS_DIR = ROOT / "models"
 OUTPUTS_DIR = ROOT / "outputs"
+# Lock and process ids of ./qr start.
+RUN_DIR = ROOT / ".run"
 
 # The servers never bind to anything but this address.
 HOST = "127.0.0.1"

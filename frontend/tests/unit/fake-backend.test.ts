@@ -161,6 +161,34 @@ describe("fake backend", () => {
     assert.ok(status("not_found").every((read) => read.decoded === null));
   });
 
+  it("holds a model download until it is released", async () => {
+    await configure(baseUrl, { modelsReady: false, hold: true });
+    const events: { type: string }[] = [];
+    const source = new EventSource(client.setupEventsUrl());
+    source.onmessage = (message: MessageEvent<string>) => {
+      events.push(JSON.parse(message.data) as { type: string });
+    };
+    try {
+      // The download starts when the stream reaches the backend.
+      let released = 0;
+      for (let attempt = 0; released === 0 && attempt < 400; attempt += 1) {
+        released = await release(baseUrl, "download_progress");
+        if (released === 0) await wait(5);
+      }
+      assert.equal(released, 1);
+      await waitFor(() => events.length === 1);
+      await wait(30);
+      assert.deepEqual(types(events), ["download_progress"]);
+      assert.equal((await client.getSystem()).models_ready, false);
+
+      await release(baseUrl);
+      await waitFor(() => events.at(-1)?.type === "job_done");
+      assert.equal((await client.getSystem()).models_ready, true);
+    } finally {
+      source.close();
+    }
+  });
+
   it("fails a model download once, then succeeds", async () => {
     await configure(baseUrl, { modelsReady: false, setupError: "No network" });
     const follow = () =>

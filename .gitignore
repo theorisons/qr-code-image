@@ -21,3 +21,6 @@ playwright-report/
 # Generated runs and downloaded weights
 /outputs/
 /models/
+
+# Lock and process ids of ./qr start
+/.run/
