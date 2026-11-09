@@ -29,6 +29,7 @@ Bring `AGENTS.md` and `docs/architecture.md` in line with the final code.
 Acceptance:
 - Every command and path in these files exists.
 - A reader can run tests and a phase from `AGENTS.md` alone.
+- `engines.node` in `frontend/package.json` matches the minimum in `install.sh`: 20.9 or newer.
 
 ## Phase acceptance
 

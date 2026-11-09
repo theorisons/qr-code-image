@@ -5,6 +5,9 @@ Shared interfaces. Tasks read the parts they need and keep this file true.
 ## Layout
 
 ```
+AGENTS.md                   rules and commands for agents
+README.md                   what the project does, install, usage
+NOTICE.md                   licences of code and models
 pyproject.toml              uv project, Python 3.12, package in backend/qrimage
 qr                          launcher: start, stop, score, try, demo
 install.sh                  one-command setup
@@ -26,6 +29,14 @@ backend/qrimage/
   launcher.py               ./qr start and ./qr stop
 backend/tests/
 frontend/                   Next.js 16, TypeScript, Tailwind
+  app/                      the page
+  components/               React components
+  lib/                      API client, events, state apart from React
+  fake-backend/server.ts    stands in for the backend in tests
+  tests/unit/               tests with no browser
+  tests/e2e/                Playwright tests
+docs/phases/                one brief per phase
+.claude/workflows/run-phase.js   runs one phase
 outputs/                    generated runs (git-ignored)
 models/                     downloaded weights (git-ignored)
 .run/                       lock and process ids of ./qr start (git-ignored)
@@ -158,7 +169,7 @@ A run is unreadable when its `run.json` is missing, corrupt or lacks a field. An
 
 ## Frontend
 
-`./install.sh` asks for Node 20.9 or later, which is enough to build and serve the frontend. It records what it did in `frontend/node_modules/.install-stamp` and `frontend/.next/.install-stamp`, and skips those steps until `frontend/` changes. It needs 10 GB free.
+`./install.sh` asks for Node 20.9 or later, which is enough to build and serve the frontend, and `engines.node` in `frontend/package.json` says the same. It records what it did in `frontend/node_modules/.install-stamp` and `frontend/.next/.install-stamp`, and skips those steps until `frontend/` changes. It needs 10 GB free.
 
 Working on `frontend/` needs Node 24 or later, which runs TypeScript directly. From there: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test` for the tests that need no browser, and `npm run test:e2e` for the browser tests in `tests/e2e/`. Those need `npx playwright install chromium` once, run headless one at a time, and start the fake backend on 8766 and `npm run dev` on 3765 pointed at it. They refuse to reuse a server already on those ports.
 

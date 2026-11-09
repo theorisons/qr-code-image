@@ -19,12 +19,25 @@ A local tool that generates images hiding a scannable QR code, and scores how we
 - Every task adds tests and runs them. Report only what real output shows.
 - Never delete, skip or weaken a test to make it pass.
 - The score tests are the contract: a classic QR code scores 100, a photo without a QR code scores 0, and a QR code holding other content scores 0.
-- Fast tests: `uv run pytest -m "not gpu"`. Tests that use the Mac GPU: `uv run pytest -m gpu`.
-- Interface tests use Playwright against a fake backend, run from `frontend/`: `npm run test:e2e`, headless. They start their own servers, so ports 3765 and 8766 must be free. They need Chromium once: `npx playwright install chromium`.
+
+Run `./install.sh` once first. It needs Node 20.9 or newer, which is enough to build and serve the frontend.
+
+From the repository root:
+
+- Fast tests: `uv run pytest -m "not gpu"`.
+- Tests that use the Mac GPU: `uv run pytest -m gpu`. They need the models in `models/`, which the page downloads the first time `./qr start` runs, and they fail without them.
+
+From `frontend/`, with Node 24 or newer, which runs TypeScript directly:
+
+- Tests that need no browser: `npm test`.
+- Lint: `npm run lint`.
+- Interface tests use Playwright against a fake backend: `npm run test:e2e`, headless. They start their own servers, so ports 3765 and 8766 must be free. They need Chromium once: `npx playwright install chromium`.
 
 ## How the work is organised
 
-Each phase in `docs/phases/` is one commit and one push on `main`. Run one with the `run-phase` workflow, `{"phase": <number>}`, defined in `.claude/workflows/run-phase.js`.
+Each phase in `docs/phases/` is one commit and one push on `main`. `docs/phases/README.md` lists them. Phase 0 only checks the orchestration and commits nothing.
+
+To run a phase, open Claude Code at the repository root, on `main`, and ask it to run the `run-phase` workflow with the arguments `{"phase": <number>}`, for example `{"phase": 7}`. The workflow is defined in `.claude/workflows/run-phase.js`. To restart a phase at one of its tasks and keep the work of the earlier ones, add the task: `{"phase": 7, "from": "7.3"}`.
 
 For each task, a new agent builds it and another new agent tests it without seeing how it was built. A failed test goes to a new fixing agent, at most twice. Then a phase check runs everything, and only then does the commit and push happen. Anything failing stops the phase with no commit.
 

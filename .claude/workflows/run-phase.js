@@ -86,7 +86,7 @@ function buildPrompt(id, failures) {
 Your brief is the section "### ${id}" of ${brief}. Read that section and the parts of docs/architecture.md it needs. Do not work on other tasks.
 ${fixing}${resumeNote}
 Write the code and its tests, then run those tests and read their real output.
-A single foreground command may run for at most 10 minutes. Run anything longer, such as GPU tests or measurements, in the background with its output in a log file, and wait for it to finish before reading the result.
+A single foreground command may run for at most 10 minutes: set its timeout to 600000. A background command stops counting once you return, so never return while one you need is running. Run GPU tests in the foreground, one test file at a time. Split long measurements into foreground commands that each fit the limit.
 Do not commit or push: a later step does that.
 If something outside your control stops you (missing permission, missing hardware, a decision only the user can make), return status "blocked" and say what is needed. Do not fake or skip a test to get past it.`
 }
@@ -95,7 +95,7 @@ function testPrompt(id) {
   return `You independently test task ${id} of this project. Someone else built it and you did not see how.
 Read the section "### ${id}" of ${brief}, in particular its acceptance criteria.
 Run the tests yourself and check each acceptance criterion by running something, not by reading the code alone. Try at least one case the builder may not have considered.
-A single foreground command may run for at most 10 minutes. Run the project's own long tests, such as GPU tests, in the background with their output in a log file, and wait for them to finish. Size your extra checks to finish well within that limit, for example with fewer cases. A check you made too long is not a failure of the task.
+A single foreground command may run for at most 10 minutes: set its timeout to 600000. A background command stops counting once you return, so never return while one you need is running. Run GPU tests in the foreground, one test file at a time, for example "uv run pytest -m gpu backend/tests/test_demo.py", and add up the counts. Size your extra checks to finish well within that limit, for example with fewer cases. A check you made too long is not a failure of the task.
 Do not change any file except temporary files outside the repository, and do not commit.
 Set passed to true only if every criterion is met, with evidence copied from real output. If you cannot run a check, that is a failure: say so.`
 }
@@ -104,7 +104,7 @@ function phaseCheckPrompt() {
   return `You check that a whole project phase is complete. Someone else built it and you did not see how.
 Read the sections "## Goal", "## Phase acceptance" and "## What the user checks" of ${brief}.
 Run the full test suite and check each phase acceptance criterion by running something. Run any command listed under "What the user checks" yourself first, and confirm that the expected result really appears.
-A single foreground command may run for at most 10 minutes. Run the full test suites in the background with their output in a log file, and wait for them to finish. Size any extra check to finish well within that limit.
+A single foreground command may run for at most 10 minutes: set its timeout to 600000. A background command stops counting once you return, so never return while one you need is running. Run the full test suites in the foreground, with the GPU tests one test file at a time, for example "uv run pytest -m gpu backend/tests/test_demo.py", and add up the counts. Size any extra check to finish well within that limit.
 Do not change any file except temporary files outside the repository, and do not commit.
 Set passed to true only if everything is met, with evidence copied from real output.
 In userCheck, write in French, from that section, the exact command the user should run and what they should see.`
