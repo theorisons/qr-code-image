@@ -114,6 +114,18 @@ outputs/<YYYYMMDD-HHMMSS>-<id>/
 
 The folder is the only store. History is rebuilt by reading it.
 
+`storage.py`, which reads `config.OUTPUTS_DIR` at each call:
+
+- `create_run(content, prompt, count, parameters) -> run_id` makes the folder and its `run.json`.
+- `save_image(run_id, image_id, image, seed, parameters, report, duration_seconds) -> image` stores `report` as `ScoreReport.to_dict()` gives it, under the key `report` of the image JSON.
+- `read_run(run_id) -> run` gives the fields of `run.json`, `id`, and `images` sorted by score, best first, then by id.
+- `list_runs() -> [run]` gives the same form, newest first, for every run with at least one readable image.
+- `image_path(run_id, image_id) -> Path` is the PNG of a readable image.
+- An `image` holds the fields of "Job events", plus `parameters` and `duration_seconds`.
+- A malformed id raises `InvalidIdError`, a `ValueError`, before any path is built. A missing or unreadable run or image raises `NotFoundError`, a `LookupError`.
+
+A run is unreadable when its `run.json` is missing, corrupt or lacks a field. An image is unreadable when its JSON or its PNG is. Reading ignores what is unreadable: an unreadable image leaves the other images of its run, so finished work survives a crash. `read_run` accepts a run with no image yet, so a job can be followed from its start. `list_runs` leaves such a run out.
+
 ## API
 
 | Method | Path | Purpose |
@@ -130,8 +142,38 @@ The folder is the only store. History is rebuilt by reading it.
 
 `image_id` is the file stem, such as `000` or `000-improved`.
 
+`api.py`:
+
+- `create_app(manager=None, models_ready=models.models_ready, download_models=models.download_models) -> FastAPI` serves these routes. `manager` defaults to a real `JobManager`, and is shut down with the server. `serve(host="127.0.0.1", port=8765)` runs the server, and raises `ValueError` on any other host.
+- `advanced` may hold `steps`, `guidance_scale`, `controlnet_scale`, `negative_prompt`, `seed` and `ec`. Each has the default of `submit`.
+- `POST /api/jobs/{job_id}/cancel` returns `{cancelled}`, `false` when the job is already over. `GET /api/runs` returns the list of `list_runs`, `GET /api/runs/{run_id}` the run of `read_run`.
+- `POST .../improve` takes no body and saves `<image_id>-improved`, replacing an earlier improvement of that image. An image that is already improved is refused.
+- `GET /api/system` returns `{ram_gib, preset, models_ready, seconds_per_image}`. `preset` holds the fields of `RamPreset`. `preset` and `seconds_per_image` are `null` below the minimum RAM.
+- `GET /api/setup/events` starts the download if models are missing, and is followed like a job: `download_progress {downloaded_bytes, total_bytes}`, then `job_done` or `job_error {message}`. Only `job_done` is sent if nothing is missing. After an error, connecting again retries.
+- Each server-sent event is one unnamed `data:` line holding the JSON of the event, so `EventSource.onmessage` receives it.
+- Every error has a string in `detail`. A malformed body is 422, a refused value or a malformed id is 400, and an unknown job, run or image is 404.
+- `config.MAX_COUNT` (20) limits `count`, and `config.MAX_CANVAS` (1024 px) the QR canvas, which `submit` and `submit_improvement` check. At level H and 20 px modules, that is 58 bytes of content.
+
 ## Job events
 
 Each event is JSON with a `type`: `job_started {total}`, `progress {image_index, step, total_steps}`, `image_ready {image}`, `job_done`, `job_cancelled`, `job_error {message}`. `image` holds `id`, `run_id`, `url`, `score`, `report`, `seed`, `improved_from`.
 
 The GPU worker is a single thread, so a queued job waits. Scoring runs off the GPU and never blocks generation.
+
+Every job ends with exactly one of `job_done`, `job_cancelled` or `job_error`, sent after the `image_ready` of each finished image. An image is scored while the next one generates, so `progress` of one image can come before `image_ready` of the previous one. `image_ready` events keep the order of the images. A job stops at its first error, and its finished images stay. A job cancelled while queued sends only `job_cancelled`.
+
+## Jobs
+
+`jobs.py`:
+
+- `JobManager(generator=generate, scorer=score_image, pipeline_loader=load_limited_pipeline, improver=improve)` starts the GPU and scoring threads. The `generator` and the `improver` are called positionally with the arguments of `generate` and `improve`, the `scorer` like `score_image`, returning an object with `to_dict()`. `pipeline_loader()` runs on the GPU thread when the first job starts, and again only if it failed.
+- `submit(content, prompt, count, params=GenerationParams(), seed=None, ec="H") -> Job` creates the run and queues the job. It raises `ValueError` on bad input, before creating anything. Image `n` uses `seed + n`, from a random start when `seed` is `None`.
+- `submit_improvement(run_id, image_id, params=ImprovementParams()) -> Job` queues one image, saved as `<image_id>-improved`. It raises `storage.NotFoundError` on an unknown image and `ValueError` on a malformed id or an image already improved.
+- `get(job_id) -> Job` raises `storage.NotFoundError` on an unknown id. `cancel(job_id) -> bool` is `False` when the job is already over. `shutdown()` cancels every job and stops the threads.
+- A `Job` has `id`, `run_id` and `finished`. `events()` yields every event from the first, blocking, until the last. `read_events(after=0, timeout=None)` returns the events after the first `after`, and an empty list if `timeout` seconds pass without one.
+
+`./qr demo [--count N]` runs a real batch of `N` images, 2 by default, in its own process, without the server. It prints the run folder, then one line per event as it comes, and exits with 0 only after `job_done`.
+
+## RAM presets
+
+`config.preset_for_ram(ram_gib) -> RamPreset` gives the largest of `config.RAM_PRESETS` that fits, and raises `ValueError` below 16 GB. `config.total_ram_gib()` reads this Mac's RAM. A `RamPreset` has `name`, `min_ram_gib`, `precision` and `mps_memory_fraction`, the share of Metal's recommended working set the GPU may use. `jobs.load_limited_pipeline()` applies both before loading the models. Going over the limit raises an out-of-memory error, which ends the job with `job_error`.

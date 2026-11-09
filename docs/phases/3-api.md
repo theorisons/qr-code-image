@@ -27,7 +27,7 @@ Acceptance:
 
 ### 3.3 API
 
-Implement `api.py` as specified in "API", on `127.0.0.1:8765`, with CORS for the frontend origin only.
+Implement `api.py` as specified in "API", on `127.0.0.1:8765`, with CORS for the frontend origin only. The `content` limit protects memory: refuse content whose QR canvas would exceed `MAX_CANVAS` in `config.py`, default 1024 px. A 1456 px canvas peaked at 42.8 GiB and nearly filled the swap.
 
 Acceptance:
 - All routes work with a fake generator through `httpx`.

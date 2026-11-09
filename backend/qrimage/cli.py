@@ -8,7 +8,7 @@ import time
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image, ImageOps
 
@@ -17,6 +17,9 @@ from qrimage import config
 if TYPE_CHECKING:
     from qrimage.generation.generate import GenerationParams
     from qrimage.scoring.score import ScoreReport
+
+DEMO_CONTENT = "https://example.com"
+DEMO_PROMPT = "a watercolor painting of a forest"
 
 
 def not_implemented(args: argparse.Namespace) -> int:
@@ -134,6 +137,42 @@ def run_try(args: argparse.Namespace) -> int:
     return 0
 
 
+def format_event(event: dict[str, Any]) -> str:
+    """Render a job event on one line, leaving out the long score report."""
+    fields = dict(event)
+    kind = fields.pop("type")
+    if "image" in fields:
+        image = fields.pop("image")
+        fields = {"id": image["id"], "score": image["score"], "seed": image["seed"]}
+    return " ".join([kind, *(f"{name}={value}" for name, value in fields.items())])
+
+
+def run_demo(args: argparse.Namespace) -> int:
+    # Imported here so that --help and the other commands stay fast.
+    from qrimage.jobs import JobManager
+
+    manager = JobManager()
+    try:
+        try:
+            job = manager.submit(DEMO_CONTENT, DEMO_PROMPT, args.count)
+        except ValueError as error:
+            print(f"qr demo: {error}", file=sys.stderr)
+            return 1
+
+        print(f"Run: {config.OUTPUTS_DIR / job.run_id}", flush=True)
+        last_event = None
+        for event in job.events():
+            # Flushed so that events show as they come, even through a pipe.
+            print(format_event(event), flush=True)
+            last_event = event["type"]
+        return 0 if last_event == "job_done" else 1
+    except KeyboardInterrupt:
+        print("qr demo: cancelled, finished images are kept", file=sys.stderr)
+        return 130
+    finally:
+        manager.shutdown()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="qr", description="QR code image tool.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -156,9 +195,10 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--content", required=True, help="content the QR code holds")
     generate.add_argument("--seed", type=int, help="random seed, chosen at random by default")
     generate.set_defaults(run=run_try)
-    commands.add_parser("demo", help="run a real batch and print its events").set_defaults(
-        run=not_implemented
-    )
+
+    demo = commands.add_parser("demo", help="run a real batch and print its events")
+    demo.add_argument("--count", type=int, default=2, help="number of images, 2 by default")
+    demo.set_defaults(run=run_demo)
 
     return parser
 
