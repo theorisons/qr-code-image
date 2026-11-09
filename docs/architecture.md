@@ -36,6 +36,8 @@ Backend: `127.0.0.1:8765`. Frontend: `127.0.0.1:3765`. The backend allows CORS f
 
 The code sits on an exact grid of `module_px` pixels, because the SR-MPGD loss samples module by module. `canvas` is a multiple of 8 and `canvas = modules * module_px + 2 * padding`. Padding is at least 3.9 modules. A version 3 code gives a 736 px canvas with 78 px padding. The background of the conditioning image is mid-gray `#808080`.
 
+`module_px` must be even: the module count is odd and the canvas even, so an odd size leaves a margin that cannot be split in two. Content too long for the level raises `QrContentTooLongError`, a `ValueError`. Against the gray background, zxing-cpp misses many codes at `module_px` 4, 6, 8, 16 and 24, so keep the default of 20 unless a size is checked first.
+
 ## Score
 
 `score_image(image, expected) -> ScoreReport`, serialised as:
@@ -61,9 +63,11 @@ The code sits on an exact grid of `module_px` pixels, because the SR-MPGD loss s
 ```
 
 - `status` is `ok`, `wrong_content` or `not_found`. A reader error counts as `not_found`.
+- `decoded` is the expected content when `ok`, the first string read when `wrong_content`, and `null` when `not_found`.
+- `ScoreReport.to_dict()` gives this form. `./qr score <image> "<content>"` prints a table, and `--json` prints this form instead.
 - `score = round(100 * successful_reads / total_reads)`.
-- Condition names: `full`, `half`, `small`, `blur`, `jpeg`, `rotate`, `perspective`, `low_contrast`.
-- Reader names: `apple_vision`, `zxing`, `wechat`.
+- Condition names: `full`, `half`, `small`, `blur`, `jpeg`, `rotate`, `perspective`, `low_contrast`. `scoring/conditions.py` exposes them, in this order, as `CONDITIONS`: each has `name` and `label`, and calling it on a PIL image returns a new PIL image.
+- Reader names: `apple_vision`, `zxing`, `wechat`. `scoring/readers.py` exposes them, in this order, as `READERS`: each has `name`, and calling it on a PIL image returns the list of decoded strings, empty when nothing is found or the reader fails.
 
 ## Storage
 

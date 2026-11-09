@@ -15,6 +15,7 @@ A local tool that generates images hiding a scannable QR code, and scores how we
 
 ## Testing
 
+- `uv` installs to `~/.local/bin`. If a shell does not find it, start the command with `export PATH="$HOME/.local/bin:$PATH" &&`.
 - Every task adds tests and runs them. Report only what real output shows.
 - Never delete, skip or weaken a test to make it pass.
 - The score tests are the contract: a classic QR code scores 100, a photo without a QR code scores 0, and a QR code holding other content scores 0.

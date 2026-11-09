@@ -1,3 +1,16 @@
 .claude/settings.local.json
 .DS_Store
 .smoke-test/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Generated runs and downloaded weights
+/outputs/
+/models/

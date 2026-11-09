@@ -72,13 +72,19 @@ const current = PHASES[phaseId]
 if (!current) throw new Error(`Unknown phase "${phaseId}". Pass {"phase": <number>} with one of: ${Object.keys(PHASES).join(', ')}`)
 const brief = `docs/phases/${current.file}`
 
+// Optional: {"phase": 1, "from": "1.5"} restarts at a task, keeping earlier tasks' work.
+const from = args && typeof args === 'object' ? args.from : undefined
+const startAt = from ? current.tasks.indexOf(from) : 0
+if (startAt < 0) throw new Error(`Task "${from}" is not in phase ${phaseId}: ${current.tasks.join(', ')}`)
+const resumeNote = from ? '\nAn earlier attempt may have left work for this task in the repository. Keep what meets the brief as it stands now and change the rest.\n' : ''
+
 function buildPrompt(id, failures) {
   const fixing = failures
     ? `\nA previous attempt at this task did not pass an independent test. Fix exactly these points, then run the tests again:\n${failures.map(f => `- ${f}`).join('\n')}\n`
     : ''
   return `You build exactly one task of this project: task ${id}.
 Your brief is the section "### ${id}" of ${brief}. Read that section and the parts of docs/architecture.md it needs. Do not work on other tasks.
-${fixing}
+${fixing}${resumeNote}
 Write the code and its tests, then run those tests and read their real output.
 Do not commit or push: a later step does that.
 If something outside your control stops you (missing permission, missing hardware, a decision only the user can make), return status "blocked" and say what is needed. Do not fake or skip a test to get past it.`
@@ -88,6 +94,7 @@ function testPrompt(id) {
   return `You independently test task ${id} of this project. Someone else built it and you did not see how.
 Read the section "### ${id}" of ${brief}, in particular its acceptance criteria.
 Run the tests yourself and check each acceptance criterion by running something, not by reading the code alone. Try at least one case the builder may not have considered.
+A single command may run for at most 10 minutes. Size your extra checks to finish well within that limit, for example with fewer cases. A check you made too long is not a failure of the task.
 Do not change any file except temporary files outside the repository, and do not commit.
 Set passed to true only if every criterion is met, with evidence copied from real output. If you cannot run a check, that is a failure: say so.`
 }
@@ -96,6 +103,7 @@ function phaseCheckPrompt() {
   return `You check that a whole project phase is complete. Someone else built it and you did not see how.
 Read the sections "## Goal", "## Phase acceptance" and "## What the user checks" of ${brief}.
 Run the full test suite and check each phase acceptance criterion by running something. Run any command listed under "What the user checks" yourself first, and confirm that the expected result really appears.
+A single command may run for at most 10 minutes. Size any extra check to finish well within that limit.
 Do not change any file except temporary files outside the repository, and do not commit.
 Set passed to true only if everything is met, with evidence copied from real output.
 In userCheck, write in French, from that section, the exact command the user should run and what they should see.`
@@ -138,7 +146,7 @@ async function buildAndTest({ label, group, build, test }) {
 
 phase('Tasks')
 const done = []
-for (const id of current.tasks) {
+for (const id of current.tasks.slice(startAt)) {
   log(`Task ${id}`)
   const result = await buildAndTest({
     label: id,

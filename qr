@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Launcher: passes every subcommand to backend/qrimage/cli.py.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PATH="$HOME/.local/bin:$PATH"
+
+# --project keeps the caller's working directory, so relative paths still work.
+# -P stops files in that directory from shadowing imports.
+exec uv run --quiet --project "$root" python -P -m qrimage.cli "$@"

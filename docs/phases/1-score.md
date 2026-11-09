@@ -52,7 +52,7 @@ Acceptance:
 - Classic QR codes, at least five contents, levels M and H: score exactly 100.
 - At least three real photos: score exactly 0.
 - A QR code holding other content: score exactly 0, and reads are reported as `wrong_content`.
-- A QR code progressively covered with noise: the score never increases from one level to the next.
+- A QR code progressively covered with noise, on fine levels and several seeds: the score starts at 100, ends at 0, and never rises by more than 15 points from one level to the next. Small rises are expected, because readers are unstable near their failure point.
 - The JSON output matches "Score" in `docs/architecture.md`.
 
 ## Phase acceptance
