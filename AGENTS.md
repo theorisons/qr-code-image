@@ -20,7 +20,7 @@ A local tool that generates images hiding a scannable QR code, and scores how we
 - Never delete, skip or weaken a test to make it pass.
 - The score tests are the contract: a classic QR code scores 100, a photo without a QR code scores 0, and a QR code holding other content scores 0.
 - Fast tests: `uv run pytest -m "not gpu"`. Tests that use the Mac GPU: `uv run pytest -m gpu`.
-- Interface tests use Playwright against a fake backend, run from `frontend/`.
+- Interface tests use Playwright against a fake backend, run from `frontend/`: `npm run test:e2e`, headless. They start their own servers, so ports 3765 and 8766 must be free. They need Chromium once: `npx playwright install chromium`.
 
 ## How the work is organised
 

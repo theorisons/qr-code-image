@@ -148,11 +148,25 @@ A run is unreadable when its `run.json` is missing, corrupt or lacks a field. An
 - `advanced` may hold `steps`, `guidance_scale`, `controlnet_scale`, `negative_prompt`, `seed` and `ec`. Each has the default of `submit`.
 - `POST /api/jobs/{job_id}/cancel` returns `{cancelled}`, `false` when the job is already over. `GET /api/runs` returns the list of `list_runs`, `GET /api/runs/{run_id}` the run of `read_run`.
 - `POST .../improve` takes no body and saves `<image_id>-improved`, replacing an earlier improvement of that image. An image that is already improved is refused.
-- `GET /api/system` returns `{ram_gib, preset, models_ready, seconds_per_image}`. `preset` holds the fields of `RamPreset`. `preset` and `seconds_per_image` are `null` below the minimum RAM.
+- `GET /api/system` returns `{ram_gib, preset, models_ready, seconds_per_image, defaults, max_count}`. `preset` holds the fields of `RamPreset`. `preset` and `seconds_per_image` are `null` below the minimum RAM. `defaults` holds the values of `advanced` other than the seed, and `max_count` is `config.MAX_COUNT`.
 - `GET /api/setup/events` starts the download if models are missing, and is followed like a job: `download_progress {downloaded_bytes, total_bytes}`, then `job_done` or `job_error {message}`. Only `job_done` is sent if nothing is missing. After an error, connecting again retries.
 - Each server-sent event is one unnamed `data:` line holding the JSON of the event, so `EventSource.onmessage` receives it.
 - Every error has a string in `detail`. A malformed body is 422, a refused value or a malformed id is 400, and an unknown job, run or image is 404.
 - `config.MAX_COUNT` (20) limits `count`, and `config.MAX_CANVAS` (1024 px) the QR canvas, which `submit` and `submit_improvement` check. At level H and 20 px modules, that is 58 bytes of content.
+
+## Frontend
+
+`frontend/` needs Node 24 or later, which runs TypeScript directly. From there: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test` for the tests that need no browser, and `npm run test:e2e` for the browser tests in `tests/e2e/`. Those need `npx playwright install chromium` once, run headless one at a time, and start the fake backend on 8766 and `npm run dev` on 3765 pointed at it. They refuse to reuse a server already on those ports.
+
+- `lib/api.ts` holds the types of this file and `createApiClient(baseUrl = API_URL)`, whose calls throw `ApiError` with `status` and the `detail` of the backend. `status` is 0 when the backend cannot be reached. `api` is the default client. `API_URL` is `NEXT_PUBLIC_API_URL`, by default the backend above.
+- `image.url` is relative: use `api.imageUrl(image)` and `api.downloadUrl(image)`.
+- `lib/events.ts` has `followJob(jobId, {onEvent, onConnectionError})` and `followSetup(...)`, which return a function that stops following. They end by themselves on the last event, and skip what was already delivered when the connection comes back.
+- `fake-backend/server.ts` stands in for the backend in tests: `npm run fake-backend`, on `127.0.0.1:8766` or `FAKE_BACKEND_PORT`, or `new FakeBackend().listen(port)`. It uses no GPU and no dependency. `backend/tests/test_fake_backend.py` compares it with the real API, so a change to a route or an event must be made in both.
+- `components/Studio.tsx` loads `GET /api/system`, runs a job and hands its state to `components/RunForm.tsx`. The form's rules are in `lib/run-form.ts`, apart from React.
+- `components/Gallery.tsx` shows the progress and images of the job. `lib/gallery.ts` holds its state, apart from React: `applyJobEvent(gallery, event)` returns the next state, with `images` always in the order of `read_run`. A lost connection counts as a `job_error`.
+- `Gallery` takes `onOpen(image)`, called when an image is clicked. `components/ImageDetails.tsx`, with `image` and `onClose`, is the modal large view: score, table of conditions and readers, download of the original PNG. Its cells carry `data-condition`, `data-reader` and `data-status`, and `wrong_content` also shows what was read.
+- `components/History.tsx` is the view behind the "History" button of `Studio`, which keeps the form and the running job while it shows. `History` loads `GET /api/runs` on each visit, and takes `onOpen(image)` like `Gallery`. It is made of `RunList`, with `runs` and `onReopen(run)`, and `ReopenedRun`, with `run`, `onOpen` and `onBack`, which shows the images of the list's run through `Gallery`, using `galleryFromRun(run)` of `lib/gallery.ts`. Rows carry `data-testid="history-run"` and `data-run-id`, an empty list `data-testid="history-empty"`.
+- Routes under `/__fake/` exist only on the fake. `POST /__fake/reset` clears it and takes `FakeOptions`, such as `hold`, `successfulReads`, `failAfterImages`, `modelsReady` and `runs`. With `hold`, a job waits for `POST /__fake/release`, where `{"until": "image_ready"}` plays it up to and including its next event of that type and `{}` plays the rest. A score is set through its successful reads out of 24.
 
 ## Job events
 

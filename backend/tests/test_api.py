@@ -735,6 +735,21 @@ def test_system_says_when_the_ram_is_too_low(start, monkeypatch):
     assert response.json()["seconds_per_image"] is None
 
 
+def test_system_gives_the_form_defaults_and_the_limit(start, monkeypatch):
+    monkeypatch.setattr(config, "total_ram_gib", lambda: 8.0)
+
+    system = start().get("/api/system").json()
+
+    assert system["defaults"] == {
+        "steps": config.STEPS,
+        "guidance_scale": config.GUIDANCE_SCALE,
+        "controlnet_scale": config.CONTROLNET_SCALE,
+        "negative_prompt": config.NEGATIVE_PROMPT,
+        "ec": "H",
+    }
+    assert system["max_count"] == config.MAX_COUNT
+
+
 # Setup
 
 

@@ -68,6 +68,8 @@ def _system_status(models_ready: Callable[[], bool]) -> dict[str, Any]:
         "preset": asdict(preset) if preset else None,
         "models_ready": models_ready(),
         "seconds_per_image": config.SECONDS_PER_IMAGE[preset.precision] if preset else None,
+        "defaults": {**asdict(GenerationParams()), "ec": AdvancedOptions().ec},
+        "max_count": config.MAX_COUNT,
     }
 
 

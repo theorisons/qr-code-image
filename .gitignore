@@ -11,6 +11,13 @@ __pycache__/
 build/
 dist/
 
+# Frontend
+node_modules/
+.next/
+next-env.d.ts
+test-results/
+playwright-report/
+
 # Generated runs and downloaded weights
 /outputs/
 /models/
