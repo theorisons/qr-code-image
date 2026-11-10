@@ -534,8 +534,8 @@ def render_video_summary(section: dict[str, Any]) -> str:
             "from the score above, on this one Mac, not tests with a phone.",
             "\n".join(lines),
             "The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of each image "
-            "in [`docs/benchmark.json`](docs/benchmark.json). The figures under Limits come from an earlier "
-            "run of five images, in [`docs/feasibility.md`](docs/feasibility.md).",
+            "in [`docs/benchmark.json`](docs/benchmark.json). The memory figure and the five-image run "
+            "under Limits are in [`docs/feasibility.md`](docs/feasibility.md).",
         ]
     )
 

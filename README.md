@@ -98,16 +98,16 @@ Small, Blur and Perspective also brighten the mid-tones. A read succeeds only wh
 - **As generated**: 13 of 50 (26%) images score 50 or more. The mean score is 31.5.
 - **After "Improve" on the 37 images below 50**: 25 of 50 (50%) images score 50 or more. The mean score is 41.3.
 
-The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of each image in [`docs/benchmark.json`](docs/benchmark.json). The figures under Limits come from an earlier run of five images, in [`docs/feasibility.md`](docs/feasibility.md).
+The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of each image in [`docs/benchmark.json`](docs/benchmark.json). The memory figure and the five-image run under Limits are in [`docs/feasibility.md`](docs/feasibility.md).
 <!-- measured-results:end -->
 
 ## Limits
 
 - **Only tested on one Mac**: an Apple M1 Max with 64 GB of RAM, on macOS 26.6.1. The 16 GB preset, which uses half precision, has never run on a Mac with 16 GB.
-- **Speed**: about 89 seconds per image on that Mac at the default 30 steps, plus the model load. One GPU job runs at a time, and the next waits in a queue.
-- **Memory**: generation peaked at 14.0 GiB in the measurements below.
-- **Most images do not scan well**. Over the five images of [the measurements](docs/feasibility.md), at default settings, scores went from 0 to 46, with a mean of 27.6. That is a small sample. Generate several images and keep the best one.
-- **Improve does not reliably raise the score**. In the same measurements, it removed almost all module errors (mean 72.6 to 0.2), but the mean score went from 27.6 to 22.4, and fell on three images of five. The original image is always kept.
+- **Speed**: 69.5 seconds per image on average over the 50 images of the benchmark, on that Mac at the default 30 steps, from 61 to 95 seconds, and about 89 seconds per image in an earlier run, plus the model load. One GPU job runs at a time, and the next waits in a queue.
+- **Memory**: generation peaked at 14.0 GiB in [an earlier run](docs/feasibility.md).
+- **Most images do not scan well**. Over the 50 images of [the benchmark](docs/benchmark.md), at default settings, scores went from 0 to 75, with a mean of 31.5, and none reached 100. The prompt matters a lot: images scoring 50 or more went from 0 of 10 to 6 of 10 depending on the prompt. Generate several images and keep the best one.
+- **Improve does not always raise the score**. Over the 37 images below 50 in the benchmark, the score rose on 26, fell on 4 and stayed the same on 7. An earlier run of five images went the other way: it removed almost all module errors (mean 72.6 to 0.2), but the mean score went from 27.6 to 22.4. The original image is always kept.
 - **Content length**: 58 bytes at most in the interface, at level H. A lower error correction level in "Advanced" leaves more room.
 - **Batch size**: 20 images per run.
 
