@@ -198,7 +198,7 @@ class JobManager:
         count: int,
         params: GenerationParams = GenerationParams(),
         seed: int | None = None,
-        ec: str = "H",
+        ec: str = config.ERROR_CORRECTION,
     ) -> Job:
         """Create a run and queue its generation. Raises ValueError on bad input.
 

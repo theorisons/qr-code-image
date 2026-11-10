@@ -31,7 +31,7 @@ class AdvancedOptions(BaseModel):
     controlnet_scale: float = GenerationParams.controlnet_scale
     negative_prompt: str = GenerationParams.negative_prompt
     seed: int | None = None
-    ec: str = "H"
+    ec: str = config.ERROR_CORRECTION
 
 
 class JobRequest(BaseModel):

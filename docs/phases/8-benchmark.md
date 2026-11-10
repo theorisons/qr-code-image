@@ -19,6 +19,8 @@ Acceptance:
 
 Compare levels H and M with at least ten images each, same prompts and seeds, on default settings. Set the default in `config.py`, and record the numbers.
 
+An image takes about 90 s and a foreground command at most 10 minutes. In 8.2 and 8.3, run the images in small batches of at most 4 per command, each batch adding its results to the saved data and skipping images already done, so an interrupted run can continue. Record in `docs/benchmark.md` whether the Mac was on mains power during the timed runs, read from `pmset -g batt`.
+
 Acceptance:
 - Results are in `docs/benchmark.md`, and the default matches the conclusion.
 

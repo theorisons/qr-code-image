@@ -22,6 +22,7 @@ backend/qrimage/
   generation/improve.py     SR-MPGD on an existing image
   generation/third_party/diffqrcoder/   reused code
   feasibility.py            GPU measurements behind docs/feasibility.md
+  benchmark.py              GPU measurements behind docs/benchmark.md
   storage.py                outputs/ folder
   jobs.py                   queue and GPU worker
   api.py                    FastAPI app
@@ -35,6 +36,7 @@ frontend/                   Next.js 16, TypeScript, Tailwind
   fake-backend/server.ts    stands in for the backend in tests
   tests/unit/               tests with no browser
   tests/e2e/                Playwright tests
+  tests/real/               Playwright test on the real backend and GPU
 docs/phases/                one brief per phase
 .claude/workflows/run-phase.js   runs one phase
 outputs/                    generated runs (git-ignored)
@@ -46,11 +48,13 @@ Backend: `127.0.0.1:8765`. Frontend: `127.0.0.1:3765`. The backend allows CORS f
 
 ## QR geometry
 
-`build_qr(content, ec="H", module_px=20) -> QrSpec`, with fields `image` (PIL), `version`, `modules`, `module_px`, `padding`, `canvas`, `ec`.
+`build_qr(content, ec=config.ERROR_CORRECTION, module_px=20) -> QrSpec`, with fields `image` (PIL), `version`, `modules`, `module_px`, `padding`, `canvas`, `ec`.
 
 The code sits on an exact grid of `module_px` pixels, because the SR-MPGD loss samples module by module. `canvas` is a multiple of 8 and `canvas = modules * module_px + 2 * padding`. Padding is at least 3.9 modules. A version 3 code gives a 736 px canvas with 78 px padding. The background of the conditioning image is mid-gray `#808080`.
 
 `module_px` must be even: the module count is odd and the canvas even, so an odd size leaves a margin that cannot be split in two. Content too long for the level raises `QrContentTooLongError`, a `ValueError`. Against the gray background, zxing-cpp misses many codes at `module_px` 4, 6, 8, 16 and 24, so keep the default of 20 unless a size is checked first.
+
+`config.ERROR_CORRECTION` is the default level everywhere, `H`, chosen in `docs/benchmark.md`. A stored image with no `ec` parameter was built at level H.
 
 ## Score
 
@@ -173,6 +177,8 @@ A run is unreadable when its `run.json` is missing, corrupt or lacks a field. An
 
 Working on `frontend/` needs Node 24 or later, which runs TypeScript directly. From there: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test` for the tests that need no browser, and `npm run test:e2e` for the browser tests in `tests/e2e/`. Those need `npx playwright install chromium` once, run headless one at a time, and start the fake backend on 8766 and `npm run dev` on 3765 pointed at it. They refuse to reuse a server already on those ports.
 
+`backend/tests/test_end_to_end.py`, a `gpu` test, runs `frontend/playwright.real.config.ts`: the real backend on 8765 and `npm run dev` on 3765, with `tests/real/end-to-end.spec.ts` comparing the page with `outputs/`. Both ports must be free. Its run stays in `outputs/`.
+
 - `lib/api.ts` holds the types of this file and `createApiClient(baseUrl = API_URL)`, whose calls throw `ApiError` with `status` and the `detail` of the backend. `status` is 0 when the backend cannot be reached. `api` is the default client. `API_URL` is `NEXT_PUBLIC_API_URL`, by default the backend above.
 - `image.url` is relative: use `api.imageUrl(image)` and `api.downloadUrl(image)`.
 - `lib/events.ts` has `followJob(jobId, {onEvent, onConnectionError})` and `followSetup(...)`, which return a function that stops following. They end by themselves on the last event, and skip what was already delivered when the connection comes back.
@@ -200,12 +206,16 @@ Every job ends with exactly one of `job_done`, `job_cancelled` or `job_error`, s
 `jobs.py`:
 
 - `JobManager(generator=generate, scorer=score_image, pipeline_loader=load_limited_pipeline, improver=improve)` starts the GPU and scoring threads. The `generator` and the `improver` are called positionally with the arguments of `generate` and `improve`, the `scorer` like `score_image`, returning an object with `to_dict()`. `pipeline_loader()` runs on the GPU thread when the first job starts, and again only if it failed.
-- `submit(content, prompt, count, params=GenerationParams(), seed=None, ec="H") -> Job` creates the run and queues the job. It raises `ValueError` on bad input, before creating anything. Image `n` uses `seed + n`, from a random start when `seed` is `None`.
+- `submit(content, prompt, count, params=GenerationParams(), seed=None, ec=config.ERROR_CORRECTION) -> Job` creates the run and queues the job. It raises `ValueError` on bad input, before creating anything. Image `n` uses `seed + n`, from a random start when `seed` is `None`.
 - `submit_improvement(run_id, image_id, params=ImprovementParams()) -> Job` queues one image, saved as `<image_id>-improved`. It raises `storage.NotFoundError` on an unknown image and `ValueError` on a malformed id, an image already improved or input `check_improvement` refuses, before queuing anything.
 - `get(job_id) -> Job` raises `storage.NotFoundError` on an unknown id. `cancel(job_id) -> bool` is `False` when the job is already over. `shutdown()` cancels every job and stops the threads.
 - A `Job` has `id`, `run_id` and `finished`. `events()` yields every event from the first, blocking, until the last. `read_events(after=0, timeout=None)` returns the events after the first `after`, and an empty list if `timeout` seconds pass without one.
 
 `./qr demo [--count N]` runs a real batch of `N` images, 2 by default, in its own process, without the server. It prints the run folder, then one line per event as it comes, and exits with 0 only after `job_done`.
+
+## Benchmark
+
+`python -m qrimage.benchmark error-correction [--limit N]` measures the next images of the comparison of levels H and M, at most `MAX_BATCH` (4) per command, adding each to `docs/benchmark.json` as soon as it is done, so run it again until no image is left. `python -m qrimage.benchmark video [--limit N]` does the same for the 50 images of the video numbers, on default settings, and `python -m qrimage.benchmark video-improve [--limit N]`, once they are all generated, runs SR-MPGD on those scoring below 50. `python -m qrimage.benchmark report` rewrites the sections between the `error-correction` and `video` markers of `docs/benchmark.md` and between the `measured-results` markers of `README.md`, and leaves the rest of those files alone. `docs/benchmark.json` holds one key per measurement. The `images` of `error_correction` give per image `level`, `prompt`, `seed`, `version`, `canvas`, `seconds`, `score`, `successful_reads`, `total_reads` and `power`, the source named by `pmset -g batt`. The `images` of `video` give the same without `level`, which is on the section, and those below 50 add `improvement`, with its own `seconds`, `score`, `successful_reads`, `total_reads` and `power`. The score of the improved version counts after SR-MPGD even when it is lower. Images are saved in `outputs/benchmark/`.
 
 ## Start and stop
 

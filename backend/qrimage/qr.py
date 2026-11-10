@@ -13,6 +13,8 @@ from qrcode.constants import (
 )
 from qrcode.exceptions import DataOverflowError
 
+from qrimage import config
+
 _EC_LEVELS = {
     "L": ERROR_CORRECT_L,
     "M": ERROR_CORRECT_M,
@@ -49,7 +51,7 @@ def _layout(modules: int, module_px: int) -> tuple[int, int]:
     return (canvas - code_px) // 2, canvas
 
 
-def build_qr(content: str, ec: str = "H", module_px: int = 20) -> QrSpec:
+def build_qr(content: str, ec: str = config.ERROR_CORRECTION, module_px: int = 20) -> QrSpec:
     """Build the smallest QR code holding `content`, on a mid-gray canvas.
 
     Raises QrContentTooLongError when the content cannot fit, and ValueError on

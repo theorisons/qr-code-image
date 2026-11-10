@@ -89,6 +89,18 @@ Small, Blur and Perspective also brighten the mid-tones. A read succeeds only wh
 
 **The score is a computer estimate, not a phone test.** No phone, camera, screen or print is involved, and a phone can disagree with it in either direction. Before you rely on an image, scan it with a real phone.
 
+<!-- measured-results:start -->
+### Measured results
+
+50 images over 5 prompts, on default settings. These are computer scores from the score above, on this one Mac, not tests with a phone.
+
+- **Speed**: 69.5 seconds per image on average, generation only.
+- **As generated**: 13 of 50 (26%) images score 50 or more. The mean score is 31.5.
+- **After "Improve" on the 37 images below 50**: 25 of 50 (50%) images score 50 or more. The mean score is 41.3.
+
+The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of each image in [`docs/benchmark.json`](docs/benchmark.json). The figures under Limits come from an earlier run of five images, in [`docs/feasibility.md`](docs/feasibility.md).
+<!-- measured-results:end -->
+
 ## Limits
 
 - **Only tested on one Mac**: an Apple M1 Max with 64 GB of RAM, on macOS 26.6.1. The 16 GB preset, which uses half precision, has never run on a Mac with 16 GB.
