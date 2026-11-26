@@ -6,7 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import type { ScoreReport } from "../../lib/api.ts";
-import { field, galleryImages, generateButton, progress } from "../e2e/helpers.ts";
+import { field, FRONTEND_URL, galleryImages, generateButton, progress } from "../e2e/helpers.ts";
 
 const BACKEND_URL = "http://127.0.0.1:8765";
 const OUTPUTS = resolve(import.meta.dirname, "../../../outputs");
@@ -129,10 +129,11 @@ test("a real run, from the form to a downloaded image", async ({ page }) => {
   await expect(progress(page)).toHaveText(`Done: ${COUNT} images.`, { timeout: 30_000 });
   order = await expectScreenMatchesOutputs(page, runId, COUNT);
 
-  // Open one.
+  // Open one: it has its own URL, under the history of its run.
   const imageId = order[order.length - 1];
   const opened = (await storedImages(runId)).get(imageId) as StoredImage;
   await tile(page, imageId).click();
+  await expect(page).toHaveURL(`${FRONTEND_URL}/history/${runId}/${imageId}`);
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expectDetailsMatchReport(dialog, opened.report);
@@ -152,4 +153,5 @@ test("a real run, from the form to a downloaded image", async ({ page }) => {
 
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(`${FRONTEND_URL}/history/${runId}`);
 });

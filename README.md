@@ -12,7 +12,7 @@ You give the content of the QR code, a prompt and a number of images. For each i
 2. paints the picture around it with [DreamShaper 8](https://huggingface.co/Lykon/dreamshaper-8) and the [QR Code Monster v2](https://huggingface.co/monster-labs/control_v1p_sd15_qrcode_monster) ControlNet, on the Mac GPU;
 3. scores how well the result scans, and adds it to a gallery sorted by score, best first.
 
-You can open an image to see its score in detail and download the PNG. Every run is saved in `outputs/` and can be reopened from "History".
+You can open an image to see its score in detail and download the PNG. Every run is saved in `outputs/` and can be reopened from "History". Each view has its own address, such as `/history/<run>/<image>` for an open image, so you can bookmark it, reload it or share it on this Mac.
 
 ## Requirements
 

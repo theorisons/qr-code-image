@@ -13,7 +13,7 @@ import {
 } from "./helpers.ts";
 
 async function openHistory(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "History", exact: true }).click();
 }
 
 function runRows(page: Page) {
@@ -51,19 +51,19 @@ test.describe("history", () => {
   });
 
   test("reopening a run shows its images sorted by score", async ({ page }) => {
-    // Worst first, so that the order on the page can only come from the page.
-    await page.route(`${FAKE_URL}/api/runs`, async (route) => {
+    // Worst first, in the list and in the run itself, so that the order on the page can only
+    // come from the page.
+    type Listed = { images: unknown[] };
+    const reversed = (run: Listed) => ({ ...run, images: [...run.images].reverse() });
+    await page.route(new RegExp(`^${FAKE_URL}/api/runs(/[^/]+)?$`), async (route) => {
       const response = await route.fetch();
-      const runs = (await response.json()) as { images: unknown[] }[];
-      await route.fulfill({
-        response,
-        json: runs.map((run) => ({ ...run, images: [...run.images].reverse() })),
-      });
+      const body = (await response.json()) as Listed[] | Listed;
+      await route.fulfill({ response, json: Array.isArray(body) ? body.map(reversed) : reversed(body) });
     });
     await openStudio(page, { runs: SEEDED_RUNS });
     await openHistory(page);
 
-    await runRows(page).filter({ hasText: "the newest run" }).getByRole("button").click();
+    await runRows(page).filter({ hasText: "the newest run" }).getByRole("link").click();
 
     await expect(page.getByTestId("history-reopened")).toContainText("the newest run");
     await expect(progress(page)).toHaveText("Done: 3 images.");
@@ -73,14 +73,14 @@ test.describe("history", () => {
       ["000", 25],
     ]);
 
-    await page.getByRole("button", { name: "Back to history" }).click();
+    await page.getByRole("link", { name: "Back to history" }).click();
     await expect(runRows(page)).toHaveCount(3);
   });
 
   test("an image of a reopened run opens its details", async ({ page }) => {
     await openStudio(page, { runs: SEEDED_RUNS });
     await openHistory(page);
-    await runRows(page).filter({ hasText: "the newest run" }).getByRole("button").click();
+    await runRows(page).filter({ hasText: "the newest run" }).getByRole("link").click();
 
     await galleryImages(page).first().getByRole("button").click();
 
@@ -96,7 +96,7 @@ test.describe("history", () => {
     await expect(runRows(page)).toHaveCount(4);
     await expect(runRows(page).first()).toContainText("a fresh run");
 
-    await page.getByRole("button", { name: "New run", exact: true }).click();
+    await page.getByRole("link", { name: "New run", exact: true }).click();
     await expectGallery(page, [["000", 100]]);
     await expect(page.getByLabel("Content", { exact: true })).toHaveValue("https://example.org");
   });

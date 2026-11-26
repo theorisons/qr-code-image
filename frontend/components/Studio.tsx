@@ -1,15 +1,18 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { JobEvent, JobRequest, RunImage, SystemStatus } from "../lib/api.ts";
+import type { JobEvent, JobRequest, SystemStatus } from "../lib/api.ts";
 import { api } from "../lib/api.ts";
 import { followJob } from "../lib/events.ts";
 import type { GalleryState } from "../lib/gallery.ts";
 import { applyJobEvent, newGallery } from "../lib/gallery.ts";
+import type { View } from "../lib/routes.ts";
+import { HISTORY_PATH, imagePath, NEW_RUN_PATH, viewOf } from "../lib/routes.ts";
 import { Gallery } from "./Gallery.tsx";
-import { History } from "./History.tsx";
-import { ImageDetails } from "./ImageDetails.tsx";
 import { ModelSetup } from "./ModelSetup.tsx";
 import type { RunStatus } from "./RunForm.tsx";
 import { RunForm } from "./RunForm.tsx";
@@ -19,14 +22,18 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function Studio() {
+/**
+ * Rendered by the root layout, so the job, the gallery and the filled form live through every
+ * navigation. `children` is the page of the URL: nothing on "/", a history view elsewhere.
+ */
+export function Studio({ children }: { children: ReactNode }) {
+  const view = viewOf(usePathname());
+  const router = useRouter();
   const [system, setSystem] = useState<SystemStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<RunStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [gallery, setGallery] = useState<GalleryState | null>(null);
-  const [openImage, setOpenImage] = useState<RunImage | null>(null);
-  const [view, setView] = useState<"new" | "history">("new");
   const jobId = useRef<string | null>(null);
   const stopFollowing = useRef<(() => void) | null>(null);
   const modelsMissing = system !== null && !system.models_ready;
@@ -93,30 +100,46 @@ export function Studio() {
     }
   }
 
-  function viewButton(target: typeof view, label: string) {
+  function viewLink(target: View, href: string, label: string) {
     return (
-      <button
-        type="button"
+      <Link
+        href={href}
         aria-current={view === target ? "page" : undefined}
-        onClick={() => setView(target)}
-        className="cursor-pointer rounded border px-3 py-1 text-sm aria-[current=page]:bg-neutral-900 aria-[current=page]:text-white"
+        className="rounded border px-3 py-1 text-sm aria-[current=page]:bg-neutral-900 aria-[current=page]:text-white"
       >
         {label}
-      </button>
+      </Link>
     );
   }
 
-  if (system === null) {
-    return loadError === null ? (
-      <p className="text-sm text-neutral-500">Loading settings…</p>
-    ) : (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm text-red-700">
-          {loadError}
-        </p>
-        <button type="button" onClick={load} className="rounded border px-3 py-1 text-sm">
-          Try again
-        </button>
+  function newRun() {
+    if (system === null) {
+      return loadError === null ? (
+        <p className="text-sm text-neutral-500">Loading settings…</p>
+      ) : (
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-red-700">
+            {loadError}
+          </p>
+          <button type="button" onClick={load} className="rounded border px-3 py-1 text-sm">
+            Try again
+          </button>
+        </div>
+      );
+    }
+    return (
+      <div className="max-w-xl space-y-4">
+        {settingUp && <ModelSetup setup={setup} onRetry={retrySetup} />}
+        <RunForm
+          defaults={system.defaults}
+          maxCount={system.max_count}
+          status={status}
+          locked={settingUp}
+          machine={system}
+          error={error}
+          onGenerate={generate}
+          onCancel={cancel}
+        />
       </div>
     );
   }
@@ -124,29 +147,21 @@ export function Studio() {
   return (
     <div className="space-y-6">
       <nav aria-label="Views" className="flex gap-2">
-        {viewButton("new", "New run")}
-        {viewButton("history", "History")}
+        {viewLink("new", NEW_RUN_PATH, "New run")}
+        {viewLink("history", HISTORY_PATH, "History")}
       </nav>
-      {/* Only hidden, so that a running job and the filled form are still there on return. */}
+      {/* Only hidden, so that the filled form is still there on return. */}
       <div hidden={view !== "new"} className="space-y-8">
-        <div className="max-w-xl space-y-4">
-          {settingUp && <ModelSetup setup={setup} onRetry={retrySetup} />}
-          <RunForm
-            defaults={system.defaults}
-            maxCount={system.max_count}
-            status={status}
-            locked={settingUp}
-            machine={system}
-            error={error}
-            onGenerate={generate}
-            onCancel={cancel}
+        {newRun()}
+        {/* An image opens on its own URL, which shows its run and can be shared. */}
+        {view === "new" && gallery && (
+          <Gallery
+            gallery={gallery}
+            onOpen={(image) => router.push(imagePath(image.run_id, image.id), { scroll: false })}
           />
-        </div>
-        {gallery && <Gallery gallery={gallery} onOpen={setOpenImage} />}
+        )}
       </div>
-      {/* Mounted on each visit, so the list includes the runs made since the last one. */}
-      {view === "history" && <History onOpen={setOpenImage} />}
-      {openImage && <ImageDetails image={openImage} onClose={() => setOpenImage(null)} />}
+      {children}
     </div>
   );
 }

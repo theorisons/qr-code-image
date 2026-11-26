@@ -1,10 +1,5 @@
-import { Studio } from "../components/Studio.tsx";
-
+// The new-run form and the live gallery are in `Studio`, which the root layout renders on
+// every URL and shows on this one, so that they live through a visit to the history.
 export default function Home() {
-  return (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <h1 className="text-2xl font-semibold">QR image</h1>
-      <Studio />
-    </main>
-  );
+  return null;
 }

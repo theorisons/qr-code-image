@@ -158,11 +158,11 @@ test.describe("first-run setup", () => {
     await releaseFirstProgress(page);
     await expect(bar(page)).toHaveAttribute("value", "0.25");
 
-    await page.getByRole("button", { name: "History" }).click();
+    await page.getByRole("link", { name: "History", exact: true }).click();
     await expect(page.getByTestId("setup")).toBeHidden();
     await release(page);
 
-    await page.getByRole("button", { name: "New run" }).click();
+    await page.getByRole("link", { name: "New run", exact: true }).click();
     await expectUnlocked(page);
   });
 });

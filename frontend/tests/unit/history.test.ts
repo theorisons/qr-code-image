@@ -7,7 +7,7 @@ import { FakeBackend } from "../../fake-backend/server.ts";
 import type { ApiClient, Run, RunImage } from "../../lib/api.ts";
 import { API_URL, createApiClient } from "../../lib/api.ts";
 import { galleryFromRun, progressText } from "../../lib/gallery.ts";
-import { ReopenedRun, RunList } from "../../components/History.tsx";
+import { NotFound, ReopenedRun, RunList } from "../../components/History.tsx";
 import { collectJob, BODY, configure } from "./helpers.ts";
 
 const noop = () => {};
@@ -29,11 +29,11 @@ function run(fields: Partial<Run> = {}): Run {
 }
 
 function renderList(runs: Run[]): string {
-  return renderToStaticMarkup(createElement(RunList, { runs, onReopen: noop }));
+  return renderToStaticMarkup(createElement(RunList, { runs }));
 }
 
 function renderReopened(shown: Run): string {
-  return renderToStaticMarkup(createElement(ReopenedRun, { run: shown, onOpen: noop, onBack: noop }));
+  return renderToStaticMarkup(createElement(ReopenedRun, { run: shown, onOpen: noop }));
 }
 
 function matches(html: string, pattern: RegExp): string[] {
@@ -101,9 +101,13 @@ describe("RunList", () => {
     assert.match(renderList([run({ count: 1, images: [image("000", 50)] })]), /, 1 image, /);
   });
 
-  it("makes each run a button, with the best image as thumbnail", () => {
-    const html = renderList([run()]);
-    assert.match(html, /<button type="button"/);
+  it("makes each run a link to its own URL, with the best image as thumbnail", () => {
+    const html = renderList([run(), run({ id: "20260103-100000-123456" })]);
+    assert.deepEqual(matches(html, /<a [^>]*href="([^"]+)"/g), [
+      "/history/20260102-090500-abcdef",
+      "/history/20260103-100000-123456",
+    ]);
+    assert.doesNotMatch(html, /<button/);
     assert.ok(html.includes(`src="${API_URL}/api/runs/r/images/001/file"`));
   });
 });
@@ -121,9 +125,18 @@ describe("ReopenedRun", () => {
     const html = renderReopened(run());
     assert.match(html, /a quiet forest/);
     assert.match(html, /https:\/\/example\.com/);
-    assert.match(html, /Back to history/);
+    assert.match(html, /<a [^>]*href="\/history"[^>]*>Back to history<\/a>/);
     assert.match(html, /Done: 3 images\./);
     assert.doesNotMatch(html, /<progress/);
+  });
+});
+
+describe("NotFound", () => {
+  it("says what was not found and links back to the history", () => {
+    const html = renderToStaticMarkup(createElement(NotFound, { message: "Run x was not found." }));
+    assert.match(html, /data-testid="not-found"/);
+    assert.match(html, /Run x was not found\./);
+    assert.match(html, /<a [^>]*href="\/history"[^>]*>Back to history<\/a>/);
   });
 });
 
