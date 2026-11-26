@@ -43,7 +43,6 @@ function imageWith(report: ScoreReport): RunImage {
     score: report.score,
     report,
     seed: 7,
-    improved_from: null,
   } as RunImage;
 }
 

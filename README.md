@@ -12,7 +12,7 @@ You give the content of the QR code, a prompt and a number of images. For each i
 2. paints the picture around it with [DreamShaper 8](https://huggingface.co/Lykon/dreamshaper-8) and the [QR Code Monster v2](https://huggingface.co/monster-labs/control_v1p_sd15_qrcode_monster) ControlNet, on the Mac GPU;
 3. scores how well the result scans, and adds it to a gallery sorted by score, best first.
 
-You can open an image to see its score in detail and download the PNG. "Improve" runs the SR-MPGD refinement of DiffQRCoder on an image and shows both versions side by side, with their scores. Every run is saved in `outputs/` and can be reopened from "History".
+You can open an image to see its score in detail and download the PNG. Every run is saved in `outputs/` and can be reopened from "History".
 
 ## Requirements
 
@@ -95,10 +95,9 @@ Small, Blur and Perspective also brighten the mid-tones. A read succeeds only wh
 50 images over 5 prompts, on default settings. These are computer scores from the score above, on this one Mac, not tests with a phone.
 
 - **Speed**: 69.5 seconds per image on average, generation only.
-- **As generated**: 13 of 50 (26%) images score 50 or more. The mean score is 31.5.
-- **After "Improve" on the 37 images below 50**: 25 of 50 (50%) images score 50 or more. The mean score is 41.3.
+- **Scan rate**: 13 of 50 (26%) images score 50 or more. The mean score is 31.5.
 
-The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of each image in [`docs/benchmark.json`](docs/benchmark.json). The memory figure and the five-image run under Limits are in [`docs/feasibility.md`](docs/feasibility.md).
+The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of each image in [`docs/benchmark.json`](docs/benchmark.json). The memory figure under Limits is in [`docs/feasibility.md`](docs/feasibility.md).
 <!-- measured-results:end -->
 
 ## Limits
@@ -107,15 +106,10 @@ The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of 
 - **Speed**: 69.5 seconds per image on average over the 50 images of the benchmark, on that Mac at the default 30 steps, from 61 to 95 seconds, and about 89 seconds per image in an earlier run, plus the model load. One GPU job runs at a time, and the next waits in a queue.
 - **Memory**: generation peaked at 14.0 GiB in [an earlier run](docs/feasibility.md).
 - **Most images do not scan well**. Over the 50 images of [the benchmark](docs/benchmark.md), at default settings, scores went from 0 to 75, with a mean of 31.5, and none reached 100. The prompt matters a lot: images scoring 50 or more went from 0 of 10 to 6 of 10 depending on the prompt. Generate several images and keep the best one.
-- **Improve does not always raise the score**. Over the 37 images below 50 in the benchmark, the score rose on 26, fell on 4 and stayed the same on 7. An earlier run of five images went the other way: it removed almost all module errors (mean 72.6 to 0.2), but the mean score went from 27.6 to 22.4. The original image is always kept.
 - **Content length**: 58 bytes at most in the interface, at level H. A lower error correction level in "Advanced" leaves more room.
 - **Batch size**: 20 images per run.
 
 ## Credits
-
-The scanning-robustness code and the SR-MPGD refinement are reused and adapted from [DiffQRCoder](https://github.com/jwliao1209/DiffQRCoder), which is under the MIT license according to its README. The files and the changes made to them are listed in [`backend/qrimage/generation/third_party/diffqrcoder/README.md`](backend/qrimage/generation/third_party/diffqrcoder/README.md).
-
-> Jia-Wei Liao, Winston Wang, Tzu-Sian Wang, Li-Xuan Peng, Ju-Hsian Weng, Cheng-Fu Chou, Jun-Cheng Chen. *DiffQRCoder: Diffusion-based Aesthetic QR Code Generation with Scanning Robustness Guided Iterative Refinement.* WACV 2025. [arXiv:2409.06355](https://arxiv.org/abs/2409.06355).
 
 The models are downloaded from Hugging Face and are not part of this repository. They keep their own licences, which include use restrictions: see the model cards of [DreamShaper 8](https://huggingface.co/Lykon/dreamshaper-8) and [QR Code Monster v2](https://huggingface.co/monster-labs/control_v1p_sd15_qrcode_monster).
 

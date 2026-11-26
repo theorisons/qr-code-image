@@ -36,16 +36,6 @@ export interface RunParameters {
   ec: ErrorCorrection;
 }
 
-export interface ImprovementParameters {
-  iterations: number;
-  learning_rate: number;
-  scanning_weight: number;
-}
-
-export interface ImageParameters extends RunParameters {
-  improvement?: ImprovementParameters;
-}
-
 export interface RunImage {
   id: string;
   run_id: string;
@@ -53,8 +43,7 @@ export interface RunImage {
   score: number;
   report: ScoreReport;
   seed: number;
-  improved_from: string | null;
-  parameters: ImageParameters;
+  parameters: RunParameters;
   duration_seconds: number;
 }
 
@@ -131,10 +120,6 @@ export class ApiError extends Error {
   }
 }
 
-export function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function errorDetail(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
@@ -175,10 +160,6 @@ export function createApiClient(baseUrl: string = API_URL) {
       request<{ cancelled: boolean }>(`/api/jobs/${id(jobId)}/cancel`, { method: "POST" }),
     listRuns: () => request<Run[]>("/api/runs"),
     getRun: (runId: string) => request<Run>(`/api/runs/${id(runId)}`),
-    improveImage: (runId: string, imageId: string) =>
-      request<{ job_id: string }>(`/api/runs/${id(runId)}/images/${id(imageId)}/improve`, {
-        method: "POST",
-      }),
     getSystem: () => request<SystemStatus>("/api/system"),
     imageUrl: (image: Pick<RunImage, "url">) => `${baseUrl}${image.url}`,
     downloadUrl: (image: Pick<RunImage, "url">) => `${baseUrl}${image.url}?download=1`,

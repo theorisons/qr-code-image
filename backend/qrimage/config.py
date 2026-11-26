@@ -66,8 +66,3 @@ CONTROLNET_SCALE = 1.3
 NEGATIVE_PROMPT = "blurry, low quality, deformed"
 # QR error correction level. docs/benchmark.md explains the choice.
 ERROR_CORRECTION = "H"
-
-# SR-MPGD defaults, from DiffQRCoder. Measured in docs/feasibility.md.
-SRMPGD_ITERATIONS = 20
-SRMPGD_LEARNING_RATE = 0.1
-SRMPGD_SCANNING_WEIGHT = 500

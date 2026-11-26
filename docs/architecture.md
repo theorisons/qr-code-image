@@ -19,8 +19,6 @@ backend/qrimage/
   scoring/score.py          score_image
   generation/models.py      download, load, device, precision
   generation/generate.py    ControlNet generation
-  generation/improve.py     SR-MPGD on an existing image
-  generation/third_party/diffqrcoder/   reused code
   feasibility.py            GPU measurements behind docs/feasibility.md
   benchmark.py              GPU measurements behind docs/benchmark.md
   storage.py                outputs/ folder
@@ -50,11 +48,11 @@ Backend: `127.0.0.1:8765`. Frontend: `127.0.0.1:3765`. The backend allows CORS f
 
 `build_qr(content, ec=config.ERROR_CORRECTION, module_px=20) -> QrSpec`, with fields `image` (PIL), `version`, `modules`, `module_px`, `padding`, `canvas`, `ec`.
 
-The code sits on an exact grid of `module_px` pixels, because the SR-MPGD loss samples module by module. `canvas` is a multiple of 8 and `canvas = modules * module_px + 2 * padding`. Padding is at least 3.9 modules. A version 3 code gives a 736 px canvas with 78 px padding. The background of the conditioning image is mid-gray `#808080`.
+The code sits on an exact grid of `module_px` pixels, so each module is a sharp square in the ControlNet condition. `canvas` is a multiple of 8 and `canvas = modules * module_px + 2 * padding`. Padding is at least 3.9 modules, close to the 4-module quiet zone of the QR standard, which fits a version 3 code in 736 px, with 78 px padding. The background of the conditioning image is mid-gray `#808080`.
 
 `module_px` must be even: the module count is odd and the canvas even, so an odd size leaves a margin that cannot be split in two. Content too long for the level raises `QrContentTooLongError`, a `ValueError`. Against the gray background, zxing-cpp misses many codes at `module_px` 4, 6, 8, 16 and 24, so keep the default of 20 unless a size is checked first.
 
-`config.ERROR_CORRECTION` is the default level everywhere, `H`, chosen in `docs/benchmark.md`. A stored image with no `ec` parameter was built at level H.
+`config.ERROR_CORRECTION` is the default level everywhere, `H`, chosen in `docs/benchmark.md`.
 
 ## Score
 
@@ -107,17 +105,6 @@ The code sits on an exact grid of `module_px` pixels, because the SR-MPGD loss s
 
 `./qr try "<prompt>" --content "<text>" [--seed N]` saves a run of one image in `outputs/` and prints its path, seed, score and duration. The duration covers generation only, not the model load or the scoring.
 
-## Improvement
-
-`generation/improve.py`, on the SR-MPGD loop of DiffQRCoder:
-
-- `ImprovementParams(iterations, learning_rate, scanning_weight)` is a frozen dataclass. Its defaults come from `config.py`.
-- `improve(pipeline, spec, image, params=ImprovementParams(), on_step=None, cancel=None)` returns a PIL image of the same size. It stops early when no module is in error, so `on_step` may end before the total. The result never has more module errors than `image`.
-- `on_step` and `cancel` work as in `generate`, and a cancel raises the same `GenerationCancelled`.
-- `check_improvement(spec, image, params)` raises `ValueError` on input `improve` would refuse.
-- `module_errors(image, spec) -> int` counts the modules too bright or too dark for the code. It runs on the CPU, without the pipeline.
-- There is no perceptual term and no VGG16: `docs/feasibility.md` shows that it brought nothing.
-
 ## Storage
 
 ```
@@ -125,8 +112,6 @@ outputs/<YYYYMMDD-HHMMSS>-<id>/
   run.json          content, prompt, count, parameters, created_at
   000.png           full resolution
   000.json          seed, parameters, ScoreReport, duration_seconds
-  000-improved.png  optional
-  000-improved.json
 ```
 
 The folder is the only store. History is rebuilt by reading it.
@@ -153,23 +138,21 @@ A run is unreadable when its `run.json` is missing, corrupt or lacks a field. An
 | GET | `/api/runs` | List past runs, newest first |
 | GET | `/api/runs/{run_id}` | One run, images sorted by score, best first |
 | GET | `/api/runs/{run_id}/images/{image_id}/file` | PNG file, `?download=1` to download |
-| POST | `/api/runs/{run_id}/images/{image_id}/improve` | Start an improvement, returns `{job_id}` |
 | GET | `/api/system` | RAM, preset, model status, time estimate |
 | GET | `/api/setup/events` | Model download progress |
 
-`image_id` is the file stem, such as `000` or `000-improved`.
+`image_id` is the file stem, such as `000`.
 
 `api.py`:
 
 - `create_app(manager=None, models_ready=models.models_ready, download_models=models.download_models) -> FastAPI` serves these routes. `manager` defaults to a real `JobManager`, and is shut down with the server. `serve(host="127.0.0.1", port=8765)` runs the server, and raises `ValueError` on any other host.
 - `advanced` may hold `steps`, `guidance_scale`, `controlnet_scale`, `negative_prompt`, `seed` and `ec`. Each has the default of `submit`.
 - `POST /api/jobs/{job_id}/cancel` returns `{cancelled}`, `false` when the job is already over. `GET /api/runs` returns the list of `list_runs`, `GET /api/runs/{run_id}` the run of `read_run`.
-- `POST .../improve` takes no body and saves `<image_id>-improved`, with its own score and `improved_from`, beside the original, whose files never change. Improving the same original again replaces its improved version once the new one is saved: a cancelled or failed improvement leaves the earlier one. An image that is already improved is refused with a 400.
 - `GET /api/system` returns `{ram_gib, preset, models_ready, seconds_per_image, defaults, max_count}`. `preset` holds the fields of `RamPreset`. `preset` and `seconds_per_image` are `null` below the minimum RAM. `defaults` holds the values of `advanced` other than the seed, and `max_count` is `config.MAX_COUNT`.
 - `GET /api/setup/events` starts the download if models are missing, and is followed like a job: `download_progress {downloaded_bytes, total_bytes}`, then `job_done` or `job_error {message}`. Only `job_done` is sent if nothing is missing. After an error, connecting again retries.
 - Each server-sent event is one unnamed `data:` line holding the JSON of the event, so `EventSource.onmessage` receives it.
 - Every error has a string in `detail`. A malformed body is 422, a refused value or a malformed id is 400, and an unknown job, run or image is 404.
-- `config.MAX_COUNT` (20) limits `count`, and `config.MAX_CANVAS` (1024 px) the QR canvas, which `submit` and `submit_improvement` check. At level H and 20 px modules, that is 58 bytes of content.
+- `config.MAX_COUNT` (20) limits `count`, and `config.MAX_CANVAS` (1024 px) the QR canvas, which `submit` checks. At level H and 20 px modules, that is 58 bytes of content.
 
 ## Frontend
 
@@ -187,15 +170,13 @@ Working on `frontend/` needs Node 24 or later, which runs TypeScript directly. F
 - `RunForm` takes `machine`, the `ram_gib`, `preset` and `seconds_per_image` of `GET /api/system`, and shows the generation time in `data-testid="run-estimate"`: `count * seconds_per_image * steps / defaults.steps`, since `seconds_per_image` was measured at the default steps. It leaves out the model load, and is hidden while the count or the steps are invalid or `seconds_per_image` is `null`. Each warning is a `data-testid="load-warning"` and never blocks a run. `LOAD_THRESHOLDS` of `lib/run-form.ts` holds the thresholds: a warning above 8 images, above 50 steps, and on a preset whose `min_ram_gib` is under 32 (the 16 GB preset) or with no preset at all, whatever the count and the steps.
 - When `GET /api/system` says models are missing, `Studio` follows `GET /api/setup/events` through `components/useModelSetup.ts` and shows `components/ModelSetup.tsx` (`data-testid="setup"`, with `setup-status` and `setup-bar`) above `RunForm`, whose `locked` prop disables every field and button until `job_done`. On `job_error` or a lost connection it shows `setup-error` and "Try again", which connects again and so retries the download, or joins it if it is still running. `lib/setup.ts` holds its state, apart from React.
 - `components/Gallery.tsx` shows the progress and images of the job. `lib/gallery.ts` holds its state, apart from React: `applyJobEvent(gallery, event)` returns the next state, with `images` always in the order of `read_run`. A lost connection counts as a `job_error`.
-- `Gallery` takes `onOpen(image, images)`, called when an image is clicked, with the images it shows. `components/ImageDetails.tsx`, with `image` and `onClose`, is the modal large view: score, table of conditions and readers, download of the original PNG. Its cells carry `data-condition`, `data-reader` and `data-status`, and `wrong_content` also shows what was read.
-- `ImageDetails` also takes `versions` (`{original, improved}`), `improvement`, `onImprove` and `onCancelImprovement`. An original with no improved version offers "Improve". Once both versions exist it shows them side by side, in `data-testid="comparison"` with `comparison-before`, `comparison-after` and their `comparison-score`, and offers no further improvement, though the backend would accept one. `improve-status` is the text of the job and `improve-error` its failure.
-- `components/useImprovement.ts` runs one improvement at a time, for `Studio`, and goes on when the details view closes: opening the image again shows its progress. It returns `improved`, the versions made in this session. `lib/improvement.ts` holds the rest, apart from React: `applyImprovementEvent(state, event)`, `withImproved(images, improved)`, which merges them into a list in the order of `read_run`, and `imageVersions(image, images)`. `Studio` merges them into the live gallery and `History`, which takes `improved`, into its runs.
-- `components/History.tsx` is the view behind the "History" button of `Studio`, which keeps the form and the running job while it shows. `History` loads `GET /api/runs` on each visit, and takes `onOpen(image)` like `Gallery`. A run's image count leaves out improved versions. It is made of `RunList`, with `runs` and `onReopen(run)`, and `ReopenedRun`, with `run`, `onOpen` and `onBack`, which shows the images of the list's run through `Gallery`, using `galleryFromRun(run)` of `lib/gallery.ts`. Rows carry `data-testid="history-run"` and `data-run-id`, an empty list `data-testid="history-empty"`.
-- Routes under `/__fake/` exist only on the fake. `POST /__fake/reset` clears it and takes `FakeOptions`, such as `hold`, `successfulReads`, `failAfterImages`, `improvementError`, `modelsReady` and `runs`. With `hold`, a job or a model download waits for `POST /__fake/release`, where `{"until": "image_ready"}` plays it up to and including its next event of that type and `{}` plays the rest. A score is set through its successful reads out of 24.
+- `Gallery` takes `onOpen(image)`, called when an image is clicked. `components/ImageDetails.tsx`, with `image` and `onClose`, is the modal large view: score, table of conditions and readers, download of the original PNG. Its cells carry `data-condition`, `data-reader` and `data-status`, and `wrong_content` also shows what was read.
+- `components/History.tsx` is the view behind the "History" button of `Studio`, which keeps the form and the running job while it shows. `History` loads `GET /api/runs` on each visit, and takes `onOpen(image)` like `Gallery`. It is made of `RunList`, with `runs` and `onReopen(run)`, and `ReopenedRun`, with `run`, `onOpen` and `onBack`, which shows the images of the list's run through `Gallery`, using `galleryFromRun(run)` of `lib/gallery.ts`. Rows carry `data-testid="history-run"` and `data-run-id`, an empty list `data-testid="history-empty"`.
+- Routes under `/__fake/` exist only on the fake. `POST /__fake/reset` clears it and takes `FakeOptions`, such as `hold`, `successfulReads`, `failAfterImages`, `modelsReady` and `runs`. With `hold`, a job or a model download waits for `POST /__fake/release`, where `{"until": "image_ready"}` plays it up to and including its next event of that type and `{}` plays the rest. A score is set through its successful reads out of 24.
 
 ## Job events
 
-Each event is JSON with a `type`: `job_started {total}`, `progress {image_index, step, total_steps}`, `image_ready {image}`, `job_done`, `job_cancelled`, `job_error {message}`. `image` holds `id`, `run_id`, `url`, `score`, `report`, `seed`, `improved_from`.
+Each event is JSON with a `type`: `job_started {total}`, `progress {image_index, step, total_steps}`, `image_ready {image}`, `job_done`, `job_cancelled`, `job_error {message}`. `image` holds `id`, `run_id`, `url`, `score`, `report`, `seed`.
 
 The GPU worker is a single thread, so a queued job waits. Scoring runs off the GPU and never blocks generation.
 
@@ -205,9 +186,8 @@ Every job ends with exactly one of `job_done`, `job_cancelled` or `job_error`, s
 
 `jobs.py`:
 
-- `JobManager(generator=generate, scorer=score_image, pipeline_loader=load_limited_pipeline, improver=improve)` starts the GPU and scoring threads. The `generator` and the `improver` are called positionally with the arguments of `generate` and `improve`, the `scorer` like `score_image`, returning an object with `to_dict()`. `pipeline_loader()` runs on the GPU thread when the first job starts, and again only if it failed.
+- `JobManager(generator=generate, scorer=score_image, pipeline_loader=load_limited_pipeline)` starts the GPU and scoring threads. The `generator` is called positionally with the arguments of `generate`, the `scorer` like `score_image`, returning an object with `to_dict()`. `pipeline_loader()` runs on the GPU thread when the first job starts, and again only if it failed.
 - `submit(content, prompt, count, params=GenerationParams(), seed=None, ec=config.ERROR_CORRECTION) -> Job` creates the run and queues the job. It raises `ValueError` on bad input, before creating anything. Image `n` uses `seed + n`, from a random start when `seed` is `None`.
-- `submit_improvement(run_id, image_id, params=ImprovementParams()) -> Job` queues one image, saved as `<image_id>-improved`. It raises `storage.NotFoundError` on an unknown image and `ValueError` on a malformed id, an image already improved or input `check_improvement` refuses, before queuing anything.
 - `get(job_id) -> Job` raises `storage.NotFoundError` on an unknown id. `cancel(job_id) -> bool` is `False` when the job is already over. `shutdown()` cancels every job and stops the threads.
 - A `Job` has `id`, `run_id` and `finished`. `events()` yields every event from the first, blocking, until the last. `read_events(after=0, timeout=None)` returns the events after the first `after`, and an empty list if `timeout` seconds pass without one.
 
@@ -215,7 +195,7 @@ Every job ends with exactly one of `job_done`, `job_cancelled` or `job_error`, s
 
 ## Benchmark
 
-`python -m qrimage.benchmark error-correction [--limit N]` measures the next images of the comparison of levels H and M, at most `MAX_BATCH` (4) per command, adding each to `docs/benchmark.json` as soon as it is done, so run it again until no image is left. `python -m qrimage.benchmark video [--limit N]` does the same for the 50 images of the video numbers, on default settings, and `python -m qrimage.benchmark video-improve [--limit N]`, once they are all generated, runs SR-MPGD on those scoring below 50. `python -m qrimage.benchmark report` rewrites the sections between the `error-correction` and `video` markers of `docs/benchmark.md` and between the `measured-results` markers of `README.md`, and leaves the rest of those files alone. `docs/benchmark.json` holds one key per measurement. The `images` of `error_correction` give per image `level`, `prompt`, `seed`, `version`, `canvas`, `seconds`, `score`, `successful_reads`, `total_reads` and `power`, the source named by `pmset -g batt`. The `images` of `video` give the same without `level`, which is on the section, and those below 50 add `improvement`, with its own `seconds`, `score`, `successful_reads`, `total_reads` and `power`. The score of the improved version counts after SR-MPGD even when it is lower. Images are saved in `outputs/benchmark/`.
+`python -m qrimage.benchmark error-correction [--limit N]` measures the next images of the comparison of levels H and M, at most `MAX_BATCH` (4) per command, adding each to `docs/benchmark.json` as soon as it is done, so run it again until no image is left. `python -m qrimage.benchmark video [--limit N]` does the same for the 50 images of the video numbers, on default settings. `python -m qrimage.benchmark report` rewrites the sections between the `error-correction` and `video` markers of `docs/benchmark.md` and between the `measured-results` markers of `README.md`, and leaves the rest of those files alone. `docs/benchmark.json` holds one key per measurement. The `images` of `error_correction` give per image `level`, `prompt`, `seed`, `version`, `canvas`, `seconds`, `score`, `successful_reads`, `total_reads` and `power`, the source named by `pmset -g batt`. The `images` of `video` give the same without `level`, which is on the section. Images are saved in `outputs/benchmark/`.
 
 ## Start and stop
 

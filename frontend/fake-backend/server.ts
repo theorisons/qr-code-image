@@ -42,7 +42,6 @@ const DEFAULTS = {
   controlnet_scale: 1.3,
   negative_prompt: "blurry, low quality, deformed",
 };
-const IMPROVEMENT = { iterations: 20, learning_rate: 0.1, scanning_weight: 500 };
 const CONDITIONS = [
   ["full", "Full image"],
   ["half", "Half size"],
@@ -60,7 +59,7 @@ const CONTENT_BYTES = { L: 134, M: 106, Q: 74, H: 58 };
 const CANVAS = 736;
 
 const RUN_ID = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
-const IMAGE_ID = /^\d{3}(-improved)?$/;
+const IMAGE_ID = /^\d{3}$/;
 const LAST_EVENTS = new Set(["job_done", "job_cancelled", "job_error"]);
 
 export interface SeedRun {
@@ -82,8 +81,6 @@ export interface FakeOptions {
   /** A job stops with job_error after this many images. */
   failAfterImages: number | null;
   errorMessage: string;
-  /** An improvement stops with job_error and this message, after one step. */
-  improvementError: string | null;
   /** Past runs that exist from the start. */
   runs: SeedRun[];
 }
@@ -96,7 +93,6 @@ const DEFAULT_OPTIONS: FakeOptions = {
   setupError: null,
   failAfterImages: null,
   errorMessage: "The GPU ran out of memory",
-  improvementError: null,
   runs: [],
 };
 
@@ -410,19 +406,13 @@ export class FakeBackend {
       images: [],
     };
     seeded.successfulReads.forEach((successful, index) => {
-      run.images.push(this.buildImage(run, `${pad(index, 3)}`, 1000 + index, successful, parameters));
+      run.images.push(this.buildImage(run, `${pad(index, 3)}`, 1000 + index, successful));
     });
     run.images.sort(compareImages);
     this.runs.set(run.id, run);
   }
 
-  private buildImage(
-    run: Run,
-    id: string,
-    seed: number,
-    successful: number,
-    parameters: RunImage["parameters"],
-  ): RunImage {
+  private buildImage(run: Run, id: string, seed: number, successful: number): RunImage {
     const report = buildReport(run.content, successful);
     return {
       id,
@@ -431,14 +421,12 @@ export class FakeBackend {
       score: report.score,
       report,
       seed,
-      improved_from: id.endsWith("-improved") ? id.replace(/-improved$/, "") : null,
-      parameters,
+      parameters: run.parameters,
       duration_seconds: 88.8,
     };
   }
 
   private saveImage(run: Run, image: RunImage): void {
-    run.images = run.images.filter((other) => other.id !== image.id);
     run.images.push(image);
     run.images.sort(compareImages);
   }
@@ -502,13 +490,7 @@ export class FakeBackend {
         }
       }
       const seed = (firstSeed + index) % (MAX_SEED + 1);
-      const image = this.buildImage(
-        run,
-        pad(index, 3),
-        seed,
-        this.takeSuccessfulReads(),
-        run.parameters,
-      );
+      const image = this.buildImage(run, pad(index, 3), seed, this.takeSuccessfulReads());
       previous = this.readyEvent(index, run, image);
     }
     if (previous) plan.push(previous);
@@ -518,28 +500,6 @@ export class FakeBackend {
           ? { type: "job_error", message: this.options.errorMessage }
           : { type: "job_done" },
     });
-    return plan;
-  }
-
-  private improvementPlan(run: Run, source: RunImage): PlannedEvent[] {
-    const image = this.buildImage(
-      run,
-      `${source.id}-improved`,
-      source.seed,
-      source.report.successful_reads + 2,
-      { ...source.parameters, improvement: IMPROVEMENT },
-    );
-    const plan: PlannedEvent[] = [{ event: { type: "job_started", total: 1 } }];
-    if (this.options.improvementError !== null) {
-      plan.push(this.progress(0, 1, IMPROVEMENT.iterations), {
-        event: { type: "job_error", message: this.options.improvementError },
-      });
-      return plan;
-    }
-    for (let step = 1; step <= IMPROVEMENT.iterations; step += 1) {
-      plan.push(this.progress(0, step, IMPROVEMENT.iterations));
-    }
-    plan.push(this.readyEvent(0, run, image), { event: { type: "job_done" } });
     return plan;
   }
 
@@ -744,12 +704,10 @@ export class FakeBackend {
 
   private serveImage({ params, query, response }: Context): void {
     const { image } = this.findImage(params.run_id, params.image_id);
-    // An improved image has the seed of its original, but not the same pixels.
-    const colorSeed = image.improved_from === null ? image.seed : image.seed + 7;
-    let png = this.pngs.get(colorSeed);
+    let png = this.pngs.get(image.seed);
     if (!png) {
-      png = buildPng(colorSeed);
-      this.pngs.set(colorSeed, png);
+      png = buildPng(image.seed);
+      this.pngs.set(image.seed, png);
     }
     const download = ["1", "true", "on", "yes"].includes(query.get("download") ?? "");
     response.writeHead(200, {
@@ -789,15 +747,6 @@ export class FakeBackend {
     });
     this.route("GET", "/api/runs/{run_id}/images/{image_id}/file", (context) => {
       this.serveImage(context);
-    });
-    this.route("POST", "/api/runs/{run_id}/images/{image_id}/improve", ({ params, response }) => {
-      const { run, image } = this.findImage(params.run_id, params.image_id);
-      if (image.id.endsWith("-improved")) {
-        throw new HttpError(400, "This image is already an improved version: improve its original");
-      }
-      const job = this.createJob(run.id, this.improvementPlan(run, image));
-      this.enqueue(job);
-      sendJson(response, 200, { job_id: job.id });
     });
     this.route("GET", "/api/system", ({ response }) => {
       sendJson(response, 200, this.systemStatus());

@@ -141,7 +141,6 @@ def test_image_ready_holds_the_documented_fields_and_the_run_is_stored(make_mana
     assert image["score"] == 80
     assert image["report"] == FakeReport().to_dict()
     assert image["seed"] == 7
-    assert image["improved_from"] is None
 
     run = storage.read_run(job.run_id)
     assert run["content"] == CONTENT

@@ -8,7 +8,7 @@ A Python project that scores any image honestly, with no model and no GPU.
 
 ### 1.1 Project setup
 
-Create the uv project at the root (Python 3.12, package in `backend/qrimage`), following the layout in `docs/architecture.md`. Dependencies: torch, torchvision, diffusers, transformers, accelerate, safetensors, opencv-contrib-python-headless 4.x (for WeChat), zxing-cpp, pyobjc-framework-Vision, qrcode, pillow, numpy, fastapi, uvicorn, sse-starlette, pytest, httpx, and scikit-image as a dev dependency for test photos. `uv` is already installed. Extend `.gitignore` for Python, `outputs/`, `models/`. Create `./qr`, dispatching subcommands to `backend/qrimage/cli.py`. Register the pytest `gpu` marker.
+Create the uv project at the root (Python 3.12, package in `backend/qrimage`), following the layout in `docs/architecture.md`. Dependencies: torch, diffusers, transformers, accelerate, safetensors, opencv-contrib-python-headless 4.x (for WeChat), zxing-cpp, pyobjc-framework-Vision, qrcode, pillow, numpy, fastapi, uvicorn, sse-starlette, pytest, httpx, and scikit-image as a dev dependency for test photos. `uv` is already installed. Extend `.gitignore` for Python, `outputs/`, `models/`. Create `./qr`, dispatching subcommands to `backend/qrimage/cli.py`. Register the pytest `gpu` marker.
 
 Acceptance:
 - `uv sync` succeeds, and `uv.lock` exists.

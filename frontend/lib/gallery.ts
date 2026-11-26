@@ -77,15 +77,13 @@ function imageCount(count: number): string {
 
 export function progressText(gallery: GalleryState): string {
   const { phase, total, progress, images } = gallery;
-  // Improved versions come on top of the images the job generated.
-  const generated = images.filter((image) => !image.improved_from).length;
   switch (phase) {
     case "done":
-      return `Done: ${imageCount(generated)}.`;
+      return `Done: ${imageCount(images.length)}.`;
     case "cancelled":
-      return generated > 0 ? `Cancelled: ${imageCount(generated)} kept.` : "Cancelled.";
+      return images.length > 0 ? `Cancelled: ${imageCount(images.length)} kept.` : "Cancelled.";
     case "failed":
-      return generated > 0 ? `Stopped: ${imageCount(generated)} kept.` : "Stopped.";
+      return images.length > 0 ? `Stopped: ${imageCount(images.length)} kept.` : "Stopped.";
     case "running":
       if (total === null) {
         return "Waiting for the GPU…";
@@ -93,6 +91,6 @@ export function progressText(gallery: GalleryState): string {
       if (progress === null) {
         return "Starting…";
       }
-      return `Image ${progress.imageIndex + 1} of ${total}, step ${progress.step} of ${progress.totalSteps}. ${generated} of ${total} ready.`;
+      return `Image ${progress.imageIndex + 1} of ${total}, step ${progress.step} of ${progress.totalSteps}. ${images.length} of ${total} ready.`;
   }
 }

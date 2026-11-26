@@ -20,11 +20,9 @@ from qrimage.generation.generate import (
     MAX_SEED,
     GenerationCancelled,
     GenerationParams,
-    StepCallback,
     check_request,
     generate,
 )
-from qrimage.generation.improve import ImprovementParams, check_improvement, improve
 from qrimage.qr import QrSpec, build_qr
 
 _LAST_EVENTS = {"job_done", "job_cancelled", "job_error"}
@@ -60,23 +58,25 @@ def _score_image(image: Image.Image, expected: str) -> Any:
 
 
 @dataclass(frozen=True)
-class _ImageWork:
-    image_id: str
-    seed: int
+class _Batch:
+    """What every image of a job shares."""
+
+    content: str
+    prompt: str
+    spec: QrSpec
+    params: GenerationParams
     parameters: dict[str, Any]
-    expected: str
-    # Called on the GPU thread with (pipeline, on_step, cancel).
-    produce: Callable[[Any, StepCallback, threading.Event], Image.Image]
 
 
 class Job:
     """One batch and its events. Events are kept, so a late reader misses none."""
 
-    def __init__(self, job_id: str, run_id: str, work: list[_ImageWork]):
+    def __init__(self, job_id: str, run_id: str, seeds: list[int], batch: _Batch | None = None):
         self.id = job_id
         self.run_id = run_id
         self.cancel_requested = threading.Event()
-        self._work = work
+        self._seeds = seeds
+        self._batch = batch
         self._events: list[dict[str, Any]] = []
         self._changed = threading.Condition()
         self._started = False
@@ -120,7 +120,7 @@ class Job:
             if self._finished:
                 return False
             self._started = True
-            self._emit({"type": "job_started", "total": len(self._work)})
+            self._emit({"type": "job_started", "total": len(self._seeds)})
             return True
 
     def _cancel(self) -> bool:
@@ -152,7 +152,8 @@ class Job:
 @dataclass(frozen=True)
 class _FinishedImage:
     job: Job
-    work: _ImageWork
+    index: int
+    seed: int
     image: Image.Image
     duration_seconds: float
 
@@ -165,7 +166,6 @@ class JobManager:
     positional, `scorer` is called like `score_image` and returns an object with
     `to_dict()`, and `pipeline_loader` takes no argument. It runs once, on the
     GPU thread, when the first job starts, and again only if it failed.
-    `improver` takes the arguments of `improve`, all positional.
     """
 
     def __init__(
@@ -173,12 +173,10 @@ class JobManager:
         generator: Callable[..., Image.Image] = generate,
         scorer: Callable[[Image.Image, str], Any] = _score_image,
         pipeline_loader: Callable[[], Any] = load_limited_pipeline,
-        improver: Callable[..., Image.Image] = improve,
     ):
         self._generator = generator
         self._scorer = scorer
         self._pipeline_loader = pipeline_loader
-        self._improver = improver
         self._pipeline: Any = None
         self._jobs: dict[str, Job] = {}
         self._gpu_queue: queue.Queue[Job | None] = queue.Queue()
@@ -217,62 +215,11 @@ class JobManager:
 
         parameters = {**asdict(params), "ec": ec}
         run_id = storage.create_run(content, prompt, count, parameters)
-        work = [
-            self._generation_work(
-                index, spec, content, prompt, (first_seed + index) % (MAX_SEED + 1), params, parameters
-            )
-            for index in range(count)
-        ]
-        return self._enqueue(run_id, work)
-
-    def submit_improvement(
-        self, run_id: str, image_id: str, params: ImprovementParams = ImprovementParams()
-    ) -> Job:
-        """Queue an improvement of one image, saved as `<image_id>-improved`.
-
-        Raises storage.NotFoundError on an unknown image, and ValueError on a
-        malformed id, an image that is already an improved version, or input
-        `improve` would refuse, before anything is queued.
-        """
-        if self._stopped:
-            raise RuntimeError("The job manager has been shut down")
-        path = storage.image_path(run_id, image_id)
-        if image_id.endswith("-improved"):
-            raise ValueError("This image is already an improved version: improve its original")
-        run = storage.read_run(run_id)
-        source = next(image for image in run["images"] if image["id"] == image_id)
-        spec = _build_spec(run["content"], source["parameters"].get("ec", "H"))
-        with Image.open(path) as opened:
-            original = opened.convert("RGB")
-        check_improvement(spec, original, params)
-
-        def produce(pipeline: Any, on_step: StepCallback, cancel: threading.Event) -> Image.Image:
-            return self._improver(pipeline, spec, original, params, on_step, cancel)
-
-        parameters = {**source["parameters"], "improvement": asdict(params)}
-        work = _ImageWork(f"{image_id}-improved", source["seed"], parameters, run["content"], produce)
-        return self._enqueue(run_id, [work])
-
-    def _enqueue(self, run_id: str, work: list[_ImageWork]) -> Job:
-        job = Job(secrets.token_hex(8), run_id, work)
+        seeds = [(first_seed + index) % (MAX_SEED + 1) for index in range(count)]
+        job = Job(secrets.token_hex(8), run_id, seeds, _Batch(content, prompt, spec, params, parameters))
         self._jobs[job.id] = job
         self._gpu_queue.put(job)
         return job
-
-    def _generation_work(
-        self,
-        index: int,
-        spec: QrSpec,
-        content: str,
-        prompt: str,
-        seed: int,
-        params: GenerationParams,
-        parameters: dict[str, Any],
-    ) -> _ImageWork:
-        def produce(pipeline: Any, on_step: StepCallback, cancel: threading.Event) -> Image.Image:
-            return self._generator(pipeline, spec, prompt, seed, params, on_step, cancel)
-
-        return _ImageWork(f"{index:03d}", seed, parameters, content, produce)
 
     def get(self, job_id: str) -> Job:
         """Return a job, or raise storage.NotFoundError."""
@@ -305,25 +252,28 @@ class JobManager:
         try:
             if self._pipeline is None:
                 self._pipeline = self._pipeline_loader()
-            for index, work in enumerate(job._work):
+            for index, seed in enumerate(job._seeds):
                 if job.cancel_requested.is_set():
                     return
-                self._produce_image(job, index, work)
+                self._produce_image(job, index, seed)
         except GenerationCancelled:
             pass
         except Exception as error:
             job._fail(error)
 
-    def _produce_image(self, job: Job, index: int, work: _ImageWork) -> None:
+    def _produce_image(self, job: Job, index: int, seed: int) -> None:
         def on_step(step: int, total_steps: int) -> None:
             job._emit(
                 {"type": "progress", "image_index": index, "step": step, "total_steps": total_steps}
             )
 
         started = time.perf_counter()
-        image = work.produce(self._pipeline, on_step, job.cancel_requested)
+        batch = job._batch
+        image = self._generator(
+            self._pipeline, batch.spec, batch.prompt, seed, batch.params, on_step, job.cancel_requested
+        )
         duration = time.perf_counter() - started
-        self._scoring_queue.put(_FinishedImage(job, work, image, duration))
+        self._scoring_queue.put(_FinishedImage(job, index, seed, image, duration))
 
     def _scoring_loop(self) -> None:
         while (item := self._scoring_queue.get()) is not None:
@@ -334,13 +284,14 @@ class JobManager:
 
     def _score_and_save(self, item: _FinishedImage) -> None:
         try:
-            report = self._scorer(item.image, item.work.expected)
+            batch = item.job._batch
+            report = self._scorer(item.image, batch.content)
             saved = storage.save_image(
                 item.job.run_id,
-                item.work.image_id,
+                f"{item.index:03d}",
                 item.image,
-                item.work.seed,
-                item.work.parameters,
+                item.seed,
+                batch.parameters,
                 report.to_dict(),
                 item.duration_seconds,
             )

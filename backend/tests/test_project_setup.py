@@ -51,7 +51,6 @@ def test_package_lives_in_backend():
     "module",
     [
         "torch",
-        "torchvision",
         "diffusers",
         "transformers",
         "accelerate",

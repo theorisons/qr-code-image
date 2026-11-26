@@ -45,7 +45,7 @@ def test_classic_qr_and_photo_go_through_the_scoring_of_a_real_job(tmp_path, mon
 
 
 @pytest.mark.gpu
-def test_gpu_real_interface_from_the_form_to_an_improved_image():
+def test_gpu_real_interface_from_the_form_to_a_downloaded_image():
     """Takes about 4 minutes. Its run stays in outputs/, like any other run."""
     assert models.models_ready(), f"Weights missing from {config.MODELS_DIR}: run ./qr start once"
 

@@ -2,12 +2,10 @@
 
     uv run python -m qrimage.benchmark error-correction [--limit 4]
     uv run python -m qrimage.benchmark video [--limit 4]
-    uv run python -m qrimage.benchmark video-improve [--limit 4]
     uv run python -m qrimage.benchmark report
 
 `error-correction` and `video` generate and score the next images not yet
-measured, and `video-improve` runs SR-MPGD on the next images of `video` scoring
-below 50. Each does at most MAX_BATCH per command and saves each image as soon
+measured. Each does at most MAX_BATCH per command and saves each image as soon
 as it is done. Run it again until it says nothing is left. `report` then
 rewrites the tables of docs/benchmark.md and the summary of the README from
 docs/benchmark.json.
@@ -23,10 +21,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict
-from pathlib import Path
 from typing import Any
-
-from PIL import Image
 
 from qrimage import config
 from qrimage.feasibility import SUBJECTS
@@ -105,12 +100,6 @@ def _score(image: Any, expected: str) -> Any:
     from qrimage.scoring.score import score_image
 
     return score_image(image, expected)
-
-
-def _improve(*arguments: Any) -> Any:
-    from qrimage.generation.improve import improve
-
-    return improve(*arguments)
 
 
 def _check_batch(limit: int) -> None:
@@ -195,11 +184,6 @@ def pending_video_images(done: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [image for image in video_plan() if (image["prompt"], image["seed"]) not in measured]
 
 
-def pending_improvements(images: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return the images scoring below GOOD_SCORE that SR-MPGD has not run on yet."""
-    return [image for image in images if image["score"] < GOOD_SCORE and "improvement" not in image]
-
-
 def measure_video(
     limit: int = MAX_BATCH,
     pipeline_loader: Callable[[], Any] = _load_default_pipeline,
@@ -244,49 +228,6 @@ def measure_video(
         )
         _save_results(results)
         print(f"video: {section['images'][-1]}", flush=True)
-
-    return len(pending) - min(limit, len(pending))
-
-
-def improve_video(
-    limit: int = MAX_BATCH,
-    pipeline_loader: Callable[[], Any] = _load_default_pipeline,
-    improver: Callable[..., Any] = _improve,
-    scorer: Callable[[Any, str], Any] = _score,
-    power_source: Callable[[], str] = read_power_source,
-) -> int:
-    """Run SR-MPGD on up to `limit` images below GOOD_SCORE, and return how many are left."""
-    _check_batch(limit)
-    results = load_results()
-    section = results.get("video", {"images": []})
-    if pending_video_images(section["images"]):
-        raise ValueError(f"{len(pending_video_images(section['images']))} images are not generated yet")
-
-    from qrimage.generation.improve import ImprovementParams
-
-    pending = pending_improvements(section["images"])
-    if not pending:
-        return 0
-
-    section["improvement_parameters"] = asdict(ImprovementParams())
-    spec = build_qr(CONTENT, ec=section["level"])
-    pipeline = pipeline_loader()
-    folder = IMAGES_DIR / "video"
-    for measured in pending[:limit]:
-        with Image.open(folder / f"{measured['seed']}.png") as opened:
-            image = opened.convert("RGB")
-
-        power = power_source()
-        started = time.perf_counter()
-        improved = improver(pipeline, spec, image)
-        seconds = time.perf_counter() - started
-
-        report = scorer(improved, CONTENT)
-        improved.save(folder / f"{measured['seed']}-improved.png")
-
-        measured["improvement"] = {"seconds": round(seconds, 2), **_reads(report), "power": power}
-        _save_results(results)
-        print(f"video-improve: {measured['seed']} {measured['score']} -> {report.score}", flush=True)
 
     return len(pending) - min(limit, len(pending))
 
@@ -385,11 +326,6 @@ def render_error_correction(section: dict[str, Any]) -> str:
     )
 
 
-def score_after_improvement(image: dict[str, Any]) -> int:
-    """Return the score of the improved version, or of the original when none was made."""
-    return image["improvement"]["score"] if "improvement" in image else image["score"]
-
-
 def _share(scores: list[int]) -> str:
     good = sum(score >= GOOD_SCORE for score in scores)
     return f"{good} of {len(scores)} ({100 * good / len(scores):.0f}%)"
@@ -403,77 +339,35 @@ def _check_video_complete(section: dict[str, Any]) -> None:
     images = section["images"]
     if pending_video_images(images):
         raise ValueError(f"{len(pending_video_images(images))} images are not generated yet")
-    if pending_improvements(images):
-        raise ValueError(f"{len(pending_improvements(images))} images are not improved yet")
 
 
 def render_video(section: dict[str, Any]) -> str:
     """Return the part of docs/benchmark.md with the numbers of the video."""
     _check_video_complete(section)
     images = section["images"]
-    before = [image["score"] for image in images]
-    after = [score_after_improvement(image) for image in images]
-    improved = [image for image in images if "improvement" in image]
+    scores = [image["score"] for image in images]
+    seconds = [image["seconds"] for image in images]
 
-    stages = [
+    summary = [
         [
-            name,
+            len(images),
             f"{statistics.mean(scores):.1f}",
             f"{statistics.median(scores):g}",
             min(scores),
             max(scores),
             _share(scores),
         ]
-        for name, scores in (("As generated", before), (f"After SR-MPGD on the images below {GOOD_SCORE}", after))
     ]
-
-    timed = [["Generation", images]]
-    if improved:
-        timed.append(["SR-MPGD", [image["improvement"] for image in improved]])
-    timing = [
-        [
-            name,
-            len(measured),
-            f"{statistics.mean(item['seconds'] for item in measured):.1f}",
-            f"{min(item['seconds'] for item in measured):g}",
-            f"{max(item['seconds'] for item in measured):g}",
-        ]
-        for name, measured in timed
-    ]
-    total_seconds = sum(image["seconds"] for image in images) + sum(
-        image["improvement"]["seconds"] for image in improved
-    )
-
+    timing = [[len(images), f"{statistics.mean(seconds):.1f}", f"{min(seconds):g}", f"{max(seconds):g}"]]
     distribution = [
-        [
-            _band_label(low, high),
-            sum(low <= score <= high for score in before),
-            sum(low <= score <= high for score in after),
-        ]
-        for low, high in SCORE_BANDS
+        [_band_label(low, high), sum(low <= score <= high for score in scores)] for low, high in SCORE_BANDS
     ]
 
     by_prompt = []
     for prompt, _ in SUBJECTS:
-        of_prompt = [image for image in images if image["prompt"] == prompt]
-        scores_after = [score_after_improvement(image) for image in of_prompt]
-        scores_before = [image["score"] for image in of_prompt]
-        by_prompt.append(
-            [
-                prompt,
-                len(of_prompt),
-                f"{statistics.mean(scores_before):.1f}",
-                _share(scores_before),
-                f"{statistics.mean(scores_after):.1f}",
-                _share(scores_after),
-            ]
-        )
+        of_prompt = [image["score"] for image in images if image["prompt"] == prompt]
+        by_prompt.append([prompt, len(of_prompt), f"{statistics.mean(of_prompt):.1f}", _share(of_prompt)])
 
-    rose = sum(image["improvement"]["score"] > image["score"] for image in improved)
-    fell = sum(image["improvement"]["score"] < image["score"] for image in improved)
-    power = f"generation: {_power_text(images)}"
-    if improved:
-        power += f"; SR-MPGD: {_power_text([image['improvement'] for image in improved])}"
     parameters = section["parameters"]
 
     return "\n\n".join(
@@ -481,32 +375,17 @@ def render_video(section: dict[str, Any]) -> str:
             f"{len(images)} images over {len(SUBJECTS)} prompts, content `{section['content']}`, "
             f"error correction level {section['level']}. Default settings: {parameters['steps']} steps, "
             f"guidance {parameters['guidance_scale']}, ControlNet {parameters['controlnet_scale']}. "
-            f"SR-MPGD ran with its default settings on every image scoring below {GOOD_SCORE}. "
             "These are computer scores from `score_image`, on this one Mac. No phone was involved.",
             _table(
-                ["Stage", "Mean score", "Median score", "Min score", "Max score", f"Images scoring {GOOD_SCORE} or more"],
-                stages,
+                ["Images", "Mean score", "Median score", "Min score", "Max score", f"Images scoring {GOOD_SCORE} or more"],
+                summary,
             ),
-            _table(["Step", "Images", "Mean s/image", "Min s", "Max s"], timing),
-            f"Seconds cover generation or SR-MPGD only, not the model load or the scoring. "
-            f"Generating all {len(images)} images and improving those below {GOOD_SCORE} "
-            f"took {total_seconds / len(images):.1f} s per image on average.",
-            f"Of the {len(improved)} images improved, the score rose on {rose}, fell on {fell} "
-            f"and stayed the same on {len(improved) - rose - fell}.",
+            _table(["Images", "Mean s/image", "Min s", "Max s"], timing),
+            "Seconds cover generation only, not the model load or the scoring.",
             "Score distribution, in images:",
-            _table(["Score", "As generated", f"After SR-MPGD on the images below {GOOD_SCORE}"], distribution),
-            _table(
-                [
-                    "Prompt",
-                    "Images",
-                    "Mean score",
-                    f"Scoring {GOOD_SCORE} or more",
-                    "Mean score after SR-MPGD",
-                    f"Scoring {GOOD_SCORE} or more after SR-MPGD",
-                ],
-                by_prompt,
-            ),
-            f"Power during the timed runs, from `pmset -g batt`, {power}.",
+            _table(["Score", "Images"], distribution),
+            _table(["Prompt", "Images", "Mean score", f"Scoring {GOOD_SCORE} or more"], by_prompt),
+            f"Power during the timed runs, from `pmset -g batt`: {_power_text(images)}.",
         ]
     )
 
@@ -515,17 +394,13 @@ def render_video_summary(section: dict[str, Any]) -> str:
     """Return the short summary of the video numbers for the README."""
     _check_video_complete(section)
     images = section["images"]
-    before = [image["score"] for image in images]
-    after = [score_after_improvement(image) for image in images]
-    improved = [image for image in images if "improvement" in image]
+    scores = [image["score"] for image in images]
     seconds = statistics.mean(image["seconds"] for image in images)
 
     lines = [
         f"- **Speed**: {seconds:.1f} seconds per image on average, generation only.",
-        f"- **As generated**: {_share(before)} images score {GOOD_SCORE} or more. "
-        f"The mean score is {statistics.mean(before):.1f}.",
-        f"- **After \"Improve\" on the {len(improved)} images below {GOOD_SCORE}**: {_share(after)} images "
-        f"score {GOOD_SCORE} or more. The mean score is {statistics.mean(after):.1f}.",
+        f"- **Scan rate**: {_share(scores)} images score {GOOD_SCORE} or more. "
+        f"The mean score is {statistics.mean(scores):.1f}.",
     ]
     return "\n\n".join(
         [
@@ -534,8 +409,8 @@ def render_video_summary(section: dict[str, Any]) -> str:
             "from the score above, on this one Mac, not tests with a phone.",
             "\n".join(lines),
             "The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of each image "
-            "in [`docs/benchmark.json`](docs/benchmark.json). The memory figure and the five-image run "
-            "under Limits are in [`docs/feasibility.md`](docs/feasibility.md).",
+            "in [`docs/benchmark.json`](docs/benchmark.json). The memory figure under Limits is in "
+            "[`docs/feasibility.md`](docs/feasibility.md).",
         ]
     )
 
@@ -570,8 +445,6 @@ def main(argv: list[str] | None = None) -> int:
     compare.add_argument("--limit", type=int, default=MAX_BATCH, help=f"images in this batch, at most {MAX_BATCH}")
     video = commands.add_parser("video", help="generate the next images of the video numbers")
     video.add_argument("--limit", type=int, default=MAX_BATCH, help=f"images in this batch, at most {MAX_BATCH}")
-    improvement = commands.add_parser("video-improve", help="run SR-MPGD on the next images below 50")
-    improvement.add_argument("--limit", type=int, default=MAX_BATCH, help=f"images in this batch, at most {MAX_BATCH}")
     commands.add_parser("report", help="rewrite docs/benchmark.md and the README from docs/benchmark.json")
     args = parser.parse_args(argv)
 
@@ -579,11 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         write_report()
         print(DOC_FILE)
     else:
-        measure = {
-            "error-correction": measure_error_correction,
-            "video": measure_video,
-            "video-improve": improve_video,
-        }[args.command]
+        measure = {"error-correction": measure_error_correction, "video": measure_video}[args.command]
         print(f"{args.command}: {measure(args.limit)} images left", flush=True)
     return 0
 

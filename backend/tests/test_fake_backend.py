@@ -111,14 +111,8 @@ def generator(pipeline, spec, prompt, seed, params, on_step, cancel) -> Image.Im
     return Image.new("RGB", (spec.canvas, spec.canvas), (seed % 256, 90, 30))
 
 
-def improver(pipeline, spec, image, params, on_step, cancel) -> Image.Image:
-    for step in range(1, params.iterations + 1):
-        on_step(step, params.iterations)
-    return Image.new("RGB", image.size, (1, 2, 3))
-
-
 def real_server(start, **changes) -> httpx.Client:  # noqa: F811
-    return start(**{"generator": generator, "scorer": real_report, "improver": improver, **changes})
+    return start(**{"generator": generator, "scorer": real_report, **changes})
 
 
 def merge(left, right):
@@ -263,31 +257,6 @@ def test_same_image_file(fake: httpx.Client, start) -> None:  # noqa: F811
             f'attachment; filename="{job["run_id"]}-000.png"'
         )
         assert downloaded.content == shown.content
-
-
-def test_same_improvement(fake: httpx.Client, start) -> None:  # noqa: F811
-    results = []
-    for client in (real_server(start), fake):
-        job = post_job(client, count=1)
-        stream(client, f"/api/jobs/{job['job_id']}/events")
-        path = f"/api/runs/{job['run_id']}/images"
-
-        started = client.post(f"{path}/000/improve")
-        assert started.status_code == 200
-        assert set(started.json()) == {"job_id"}
-        events = stream(client, f"/api/jobs/{started.json()['job_id']}/events")
-        run = client.get(f"/api/runs/{job['run_id']}").json()
-        improved = next(image for image in run["images"] if image["id"] == "000-improved")
-
-        assert client.post(f"{path}/000-improved/improve").status_code == 400
-        results.append((events, improved))
-
-    (real_events, real_improved), (fake_events, fake_improved) = results
-    assert [event["type"] for event in fake_events] == [event["type"] for event in real_events]
-    assert shapes_by_type(fake_events) == shapes_by_type(real_events)
-    assert shape(fake_improved) == shape(real_improved)
-    assert fake_improved["improved_from"] == real_improved["improved_from"] == "000"
-    assert fake_improved["parameters"] == real_improved["parameters"]
 
 
 def blocked_generator(reached: threading.Event):
@@ -488,9 +457,6 @@ REFUSED_PATHS = [
     ("GET", "/api/runs/nope/images/000/file", 400),
     ("GET", f"/api/runs/{UNKNOWN_RUN}/images/nope/file", 400),
     ("GET", f"/api/runs/{UNKNOWN_RUN}/images/000/file", 404),
-    ("POST", "/api/runs/nope/images/000/improve", 400),
-    ("POST", f"/api/runs/{UNKNOWN_RUN}/images/nope/improve", 400),
-    ("POST", f"/api/runs/{UNKNOWN_RUN}/images/000/improve", 404),
     ("GET", "/api/unknown", 404),
     ("DELETE", "/api/runs", 405),
     ("GET", "/api/jobs", 405),

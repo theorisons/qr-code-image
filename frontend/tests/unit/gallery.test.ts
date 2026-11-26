@@ -125,39 +125,6 @@ describe("gallery state", () => {
       "Stopped: 1 image kept.",
     );
   });
-
-  it("leaves improved versions out of every count", () => {
-    const improved = { ...image("a-improved", 9), improved_from: "a" };
-    const shown = (gallery: GalleryState) => ({
-      ...gallery,
-      images: [...gallery.images, improved],
-    });
-
-    assert.equal(
-      progressText(shown(play([ready("a", 1), ready("b", 2), { type: "job_done" }]))),
-      "Done: 2 images.",
-    );
-    assert.equal(
-      progressText(shown(play([ready("a", 1), { type: "job_cancelled" }]))),
-      "Cancelled: 1 image kept.",
-    );
-    assert.equal(
-      progressText(shown(play([ready("a", 1), { type: "job_error", message: "x" }]))),
-      "Stopped: 1 image kept.",
-    );
-    assert.equal(
-      progressText(
-        shown(
-          play([
-            { type: "job_started", total: 3 },
-            { type: "progress", image_index: 1, step: 2, total_steps: 30 },
-            ready("a", 1),
-          ]),
-        ),
-      ),
-      "Image 2 of 3, step 2 of 30. 1 of 3 ready.",
-    );
-  });
 });
 
 describe("gallery component", () => {

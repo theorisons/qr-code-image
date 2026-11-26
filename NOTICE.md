@@ -4,17 +4,7 @@ The licences of this project and of everything it uses. Each one was read from i
 
 ## This project
 
-The code of this repository is under the MIT license: see [`LICENSE`](LICENSE). That covers neither the reused code nor the models below.
-
-## Reused code
-
-| Code | Licence | Checked from |
-|---|---|---|
-| [DiffQRCoder](https://github.com/jwliao1209/DiffQRCoder), commit `e24ea73ee2e13c7e6e87cb422e8b11784e70ae00` | MIT according to its README | README of that commit |
-
-The upstream repository has no `LICENSE` file at this commit and GitHub detects no licence for it, so the MIT badge in its README is the only statement of the licence. The reused files and the changes made to them are listed in [`backend/qrimage/generation/third_party/diffqrcoder/README.md`](backend/qrimage/generation/third_party/diffqrcoder/README.md).
-
-> Jia-Wei Liao, Winston Wang, Tzu-Sian Wang, Li-Xuan Peng, Ju-Hsian Weng, Cheng-Fu Chou, Jun-Cheng Chen. *DiffQRCoder: Diffusion-based Aesthetic QR Code Generation with Scanning Robustness Guided Iterative Refinement.* WACV 2025. [arXiv:2409.06355](https://arxiv.org/abs/2409.06355).
+The code of this repository is under the MIT license: see [`LICENSE`](LICENSE). That does not cover the models below.
 
 ## Models
 
@@ -45,10 +35,6 @@ Both licences carry the same use restrictions in their Attachment A. In short, t
 
 Anyone who uses the models must comply with these restrictions and pass them on to their own users. The licensors claim no rights in generated images, but the use of those images must not break the licence either.
 
-### VGG16 weights
-
-Not used. The perceptual term of DiffQRCoder and its VGG16 were removed, so no VGG16 weights are downloaded. `torchvision` stays a declared dependency, but the code in `backend/qrimage` does not import it.
-
 ## Python libraries
 
 Direct dependencies of `pyproject.toml`, at the versions in `uv.lock`. "Package files" means the licence file installed with the package and its metadata.
@@ -56,7 +42,6 @@ Direct dependencies of `pyproject.toml`, at the versions in `uv.lock`. "Package 
 | Library | Version | Licence | Checked from |
 |---|---|---|---|
 | torch | 2.15.0 | BSD-3-Clause, with bundled components under Apache-2.0, BSD-2-Clause, BSL-1.0, ISC, MIT and Zlib | Package files |
-| torchvision | 0.29.2 | BSD-3-Clause | Package files |
 | diffusers | 0.42.1 | Apache-2.0 | Package files |
 | transformers | 5.22.2 | Apache-2.0 | Package files |
 | accelerate | 1.15.0 | Apache-2.0 | Package files |

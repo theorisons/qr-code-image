@@ -365,8 +365,8 @@ def real_video() -> dict:
     return benchmark.load_results()["video"]
 
 
-def video_image(prompt, seed, score=30, improved=None, seconds=60.0, power="AC Power"):
-    image = {
+def video_image(prompt, seed, score=30, seconds=60.0, power="AC Power"):
+    return {
         "prompt": prompt,
         "seed": seed,
         "version": 3,
@@ -377,27 +377,18 @@ def video_image(prompt, seed, score=30, improved=None, seconds=60.0, power="AC P
         "total_reads": 24,
         "power": power,
     }
-    if improved is not None:
-        image["improvement"] = {
-            "seconds": 10.0,
-            "score": improved,
-            "successful_reads": round(improved * 24 / 100),
-            "total_reads": 24,
-            "power": power,
-        }
-    return image
 
 
 def video_section(power="AC Power"):
-    """Ten images at 60, twenty 20 -> 55, ten 40 -> 30, ten 0 -> 0, spread over every prompt."""
-    outcomes = [(60, None)] * 10 + [(20, 55)] * 20 + [(40, 30)] * 10 + [(0, 0)] * 10
+    """Ten images at 60, twenty at 20, ten at 40 and ten at 0, spread over every prompt."""
+    scores = [60] * 10 + [20] * 20 + [40] * 10 + [0] * 10
     return {
         "content": benchmark.CONTENT,
         "level": "H",
         "parameters": {"steps": 30, "guidance_scale": 7.5, "controlnet_scale": 1.3},
         "images": [
-            video_image(prompt, seed, score, improved, power=power)
-            for (prompt, seed), (score, improved) in zip(benchmark.VIDEO_PAIRS, outcomes)
+            video_image(prompt, seed, score, power=power)
+            for (prompt, seed), score in zip(benchmark.VIDEO_PAIRS, scores)
         ],
     }
 
@@ -405,13 +396,11 @@ def video_section(power="AC Power"):
 class VideoRecorder:
     """Stands in for the GPU. `scores` maps a seed to its score, 30 otherwise."""
 
-    def __init__(self, scores=None, improved_score=40, fail_at=None):
+    def __init__(self, scores=None, fail_at=None):
         self.scores = scores or {}
-        self.improved_score = improved_score
         self.fail_at = fail_at
         self.loads = 0
         self.generated = []
-        self.improved = []
 
     def load(self):
         self.loads += 1
@@ -427,16 +416,6 @@ class VideoRecorder:
         image.info["score"] = self.scores.get(seed, 30)
         return image
 
-    def improve(self, pipeline, spec, image):
-        assert pipeline == "pipeline"
-        assert image.size == (spec.canvas, spec.canvas)
-        if len(self.improved) == self.fail_at:
-            raise RuntimeError("interrupted")
-        self.improved.append(image.getpixel((0, 0)))
-        result = Image.new("RGB", image.size, (200, 210, 220))
-        result.info["score"] = self.improved_score
-        return result
-
     def score(self, image, expected):
         assert expected == benchmark.CONTENT
         score = image.info["score"]
@@ -449,15 +428,6 @@ class VideoRecorder:
             generator=self.generate,
             scorer=self.score,
             power_source=lambda: "AC Power",
-        )
-
-    def run_improvement(self, limit=4):
-        return benchmark.improve_video(
-            limit,
-            pipeline_loader=self.load,
-            improver=self.improve,
-            scorer=self.score,
-            power_source=lambda: "Battery Power",
         )
 
     def generate_all(self):
@@ -499,8 +469,6 @@ def test_a_video_batch_of_a_refused_size_does_nothing(files, limit):
 
     with pytest.raises(ValueError):
         recorder.run(limit=limit)
-    with pytest.raises(ValueError):
-        recorder.run_improvement(limit=limit)
 
     assert recorder.loads == 0
     assert not benchmark.RESULTS_FILE.exists()
@@ -562,125 +530,22 @@ def test_each_video_image_records_what_the_document_needs(files):
     assert (benchmark.IMAGES_DIR / "video" / "111.png").is_file()
 
 
-def test_improvement_waits_for_every_image_to_be_generated(files):
-    recorder = VideoRecorder()
-    recorder.run(limit=2)
-    loads = recorder.loads
-
-    with pytest.raises(ValueError):
-        recorder.run_improvement()
-
-    assert recorder.loads == loads
-    assert recorder.improved == []
-
-
-def test_improvement_with_no_data_is_refused(files):
-    with pytest.raises(ValueError):
-        VideoRecorder().run_improvement()
-
-
-def test_only_images_below_fifty_are_improved(files):
-    scores = {seed: 50 for _, seed in benchmark.VIDEO_PAIRS}
-    scores[111] = 49
-    scores[212] = 0
-    recorder = VideoRecorder(scores=scores)
-    recorder.generate_all()
-
-    assert recorder.run_improvement() == 0
-
-    images = benchmark.load_results()["video"]["images"]
-    assert {image["seed"] for image in images if "improvement" in image} == {111, 212}
-    assert len(recorder.improved) == 2
-
-
-def test_improvement_records_its_result_beside_the_original(files):
-    recorder = VideoRecorder(scores={111: 20}, improved_score=75)
-    recorder.generate_all()
-    original = (benchmark.IMAGES_DIR / "video" / "111.png").read_bytes()
-
-    recorder.run_improvement(limit=1)
-
-    section = benchmark.load_results()["video"]
-    image = next(item for item in section["images"] if item["seed"] == 111)
-    assert image["score"] == 20
-    improvement = image["improvement"]
-    assert (improvement["score"], improvement["successful_reads"], improvement["total_reads"]) == (75, 18, 24)
-    assert improvement["power"] == "Battery Power"
-    assert improvement["seconds"] >= 0
-    assert section["improvement_parameters"]["iterations"] == config.SRMPGD_ITERATIONS
-    assert (benchmark.IMAGES_DIR / "video" / "111.png").read_bytes() == original
-    assert (benchmark.IMAGES_DIR / "video" / "111-improved.png").is_file()
-
-
-def test_improvement_starts_from_the_saved_image(files):
-    recorder = VideoRecorder(scores={111: 20})
-    recorder.generate_all()
-
-    recorder.run_improvement(limit=1)
-
-    assert recorder.improved == [(10, 20, 30)]
-
-
-def test_improvement_batches_add_up_and_never_redo_an_image(files):
-    recorder = VideoRecorder()
-    recorder.generate_all()
-
-    assert recorder.run_improvement(limit=3) == 47
-    while recorder.run_improvement() > 0:
-        pass
-
-    assert len(recorder.improved) == 50
-    assert not benchmark.pending_improvements(benchmark.load_results()["video"]["images"])
-
-
-def test_an_interrupted_improvement_keeps_what_it_finished(files):
-    recorder = VideoRecorder()
-    recorder.generate_all()
-
-    interrupted = VideoRecorder(fail_at=1)
-    with pytest.raises(RuntimeError):
-        interrupted.run_improvement()
-
-    images = benchmark.load_results()["video"]["images"]
-    assert len([image for image in images if "improvement" in image]) == 1
-    assert len(benchmark.pending_improvements(images)) == 49
-
-
-def test_a_finished_improvement_does_not_load_the_models(files):
-    recorder = VideoRecorder(scores={seed: 80 for _, seed in benchmark.VIDEO_PAIRS})
-    recorder.generate_all()
-    loads = recorder.loads
-
-    assert recorder.run_improvement() == 0
-    assert recorder.loads == loads
-
-
-def test_the_score_after_improvement_is_not_the_best_of_both():
-    prompt, seed = benchmark.VIDEO_PAIRS[0]
-    assert benchmark.score_after_improvement(video_image(prompt, seed, 40, improved=30)) == 30
-    assert benchmark.score_after_improvement(video_image(prompt, seed, 40, improved=70)) == 70
-    assert benchmark.score_after_improvement(video_image(prompt, seed, 60)) == 60
-
-
-def test_video_report_gives_both_stages():
+def test_video_report_gives_the_scores():
     text = benchmark.render_video(video_section())
-    assert "| As generated | 28.0 | 20 | 0 | 60 | 10 of 50 (20%) |" in text
-    assert "| After SR-MPGD on the images below 50 | 40.0 | 55 | 0 | 60 | 30 of 50 (60%) |" in text
+    assert "| 50 | 28.0 | 20 | 0 | 60 | 10 of 50 (20%) |" in text
 
 
 def test_video_report_gives_the_seconds_per_image():
     text = benchmark.render_video(video_section())
-    assert "| Generation | 50 | 60.0 | 60 | 60 |" in text
-    assert "| SR-MPGD | 40 | 10.0 | 10 | 10 |" in text
-    assert "68.0 s per image" in text
+    assert "| 50 | 60.0 | 60 | 60 |" in text
 
 
 def test_video_report_gives_the_score_distribution():
     text = benchmark.render_video(video_section())
-    for row in ("| 0 | 10 | 10 |", "| 1 to 24 | 20 | 0 |", "| 25 to 49 | 10 | 10 |", "| 50 to 74 | 10 | 30 |"):
+    for row in ("| 0 | 10 |", "| 1 to 24 | 20 |", "| 25 to 49 | 10 |", "| 50 to 74 | 10 |"):
         assert row in text
-    assert "| 75 to 99 | 0 | 0 |" in text
-    assert "| 100 | 0 | 0 |" in text
+    assert "| 75 to 99 | 0 |" in text
+    assert "| 100 | 0 |" in text
 
 
 def test_every_score_falls_in_exactly_one_band():
@@ -688,36 +553,21 @@ def test_every_score_falls_in_exactly_one_band():
         assert sum(low <= score <= high for low, high in benchmark.SCORE_BANDS) == 1
 
 
-def test_video_report_counts_scores_that_rose_and_fell():
-    text = benchmark.render_video(video_section())
-    assert "Of the 40 images improved, the score rose on 20, fell on 10 and stayed the same on 10." in text
-
-
 def test_video_report_gives_each_prompt_its_numbers():
     text = benchmark.render_video(video_section())
     for prompt, _ in benchmark.SUBJECTS:
-        assert f"| {prompt} | 10 | 28.0 | 2 of 10 (20%) | 40.0 | 6 of 10 (60%) |" in text
+        assert f"| {prompt} | 10 | 28.0 | 2 of 10 (20%) |" in text
 
 
 def test_video_report_states_the_power_source():
     text = benchmark.render_video(video_section(power="Battery Power"))
-    assert "generation: Battery Power for 50 images; SR-MPGD: Battery Power for 40 images" in text
+    assert "from `pmset -g batt`: Battery Power for 50 images." in text
 
 
 def test_video_report_says_these_are_computer_scores_on_this_mac():
     text = benchmark.render_video(video_section())
     assert "computer scores" in text
     assert "this one Mac" in text
-
-
-def test_video_report_with_no_image_below_fifty():
-    section = video_section()
-    section["images"] = [video_image(prompt, seed, 70) for prompt, seed in benchmark.VIDEO_PAIRS]
-
-    text = benchmark.render_video(section)
-
-    assert "| As generated | 70.0 | 70 | 70 | 70 | 50 of 50 (100%) |" in text
-    assert "| SR-MPGD |" not in text
 
 
 def test_video_report_refuses_missing_images():
@@ -729,23 +579,11 @@ def test_video_report_refuses_missing_images():
         benchmark.render_video_summary(section)
 
 
-def test_video_report_refuses_missing_improvements():
-    section = video_section()
-    del section["images"][12]["improvement"]
-    with pytest.raises(ValueError):
-        benchmark.render_video(section)
-    with pytest.raises(ValueError):
-        benchmark.render_video_summary(section)
-
-
 def test_readme_summary_gives_the_numbers():
     text = benchmark.render_video_summary(video_section())
     assert "60.0 seconds per image" in text
     assert "10 of 50 (20%) images score 50 or more" in text
     assert "The mean score is 28.0." in text
-    assert "on the 40 images below 50" in text
-    assert "30 of 50 (60%) images score 50 or more" in text
-    assert "The mean score is 40.0." in text
     assert "computer scores" in text
     assert "this one Mac" in text
     assert "docs/benchmark.md" in text
@@ -794,7 +632,7 @@ def test_writing_the_report_twice_with_the_video_changes_nothing(files):
 
 
 @pytest.mark.parametrize(
-    ("command", "function"), [("video", "measure_video"), ("video-improve", "improve_video")]
+    ("command", "function"), [("error-correction", "measure_error_correction"), ("video", "measure_video")]
 )
 def test_the_commands_run_their_measurement(monkeypatch, capsys, command, function):
     calls = []
@@ -807,12 +645,6 @@ def test_the_commands_run_their_measurement(monkeypatch, capsys, command, functi
 
 
 # The real numbers of the video
-
-
-def real_scores_of(image):
-    yield image
-    if "improvement" in image:
-        yield image["improvement"]
 
 
 def test_real_video_has_every_image():
@@ -830,28 +662,18 @@ def test_real_video_is_on_the_default_settings():
     assert parameters["controlnet_scale"] == config.CONTROLNET_SCALE
     assert parameters["negative_prompt"] == config.NEGATIVE_PROMPT
     assert section["level"] == config.ERROR_CORRECTION
-    assert section["improvement_parameters"]["iterations"] == config.SRMPGD_ITERATIONS
-    assert section["improvement_parameters"]["learning_rate"] == config.SRMPGD_LEARNING_RATE
-    assert section["improvement_parameters"]["scanning_weight"] == config.SRMPGD_SCANNING_WEIGHT
-
-
-def test_real_video_improved_exactly_the_images_below_fifty():
-    for image in real_video()["images"]:
-        assert ("improvement" in image) == (image["score"] < 50)
 
 
 def test_real_video_scores_follow_the_score_formula():
     for image in real_video()["images"]:
-        for measured in real_scores_of(image):
-            assert measured["total_reads"] == 24
-            assert measured["score"] == round(100 * measured["successful_reads"] / measured["total_reads"])
+        assert image["total_reads"] == 24
+        assert image["score"] == round(100 * image["successful_reads"] / image["total_reads"])
 
 
 def test_real_video_records_time_and_power():
     for image in real_video()["images"]:
-        for measured in real_scores_of(image):
-            assert measured["seconds"] > 0
-            assert measured["power"] in ("AC Power", "Battery Power")
+        assert image["seconds"] > 0
+        assert image["power"] in ("AC Power", "Battery Power")
 
 
 def test_the_doc_has_the_video_numbers_of_the_raw_data():

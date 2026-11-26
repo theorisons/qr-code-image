@@ -150,14 +150,6 @@ def create_app(
         filename = f"{run_id}-{image_id}.png" if download else None
         return FileResponse(path, media_type="image/png", filename=filename)
 
-    @app.post("/api/runs/{run_id}/images/{image_id}/improve")
-    def improve_image(run_id: str, image_id: str) -> dict[str, str]:
-        try:
-            job = jobs.submit_improvement(run_id, image_id)
-        except ValueError as error:
-            raise HTTPException(400, str(error)) from error
-        return {"job_id": job.id}
-
     @app.get("/api/system")
     def system() -> dict[str, Any]:
         return _system_status(models_ready)

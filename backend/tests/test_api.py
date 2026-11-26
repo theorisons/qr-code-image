@@ -54,11 +54,6 @@ def rising_scorer() -> Callable:
     return lambda image, expected: FakeReport(next(scores))
 
 
-def fake_improver(pipeline, spec, image, params, on_step, cancel) -> Image.Image:
-    on_step(1, params.iterations)
-    return Image.new("RGB", image.size, (1, 2, 3))
-
-
 @pytest.fixture(autouse=True)
 def outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder = tmp_path / "outputs"
@@ -80,7 +75,6 @@ def start():
     def run(
         generator=None,
         scorer=None,
-        improver=fake_improver,
         models_ready=lambda: True,
         download_models=no_download,
     ) -> httpx.Client:
@@ -88,7 +82,6 @@ def start():
             generator or FakeGenerator(),
             scorer or (lambda image, expected: FakeReport()),
             lambda: "pipeline",
-            improver,
         )
         app = api.create_app(manager, models_ready, download_models)
         server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
@@ -338,321 +331,6 @@ def test_unknown_runs_and_images_are_404(start):
     assert client.get(f"/api/runs/{unknown_run}").status_code == 404
     assert client.get(f"/api/runs/{unknown_run}/images/000/file").status_code == 404
     assert client.get(f"/api/runs/{job['run_id']}/images/001/file").status_code == 404
-    assert client.post(f"/api/runs/{job['run_id']}/images/001/improve").status_code == 404
-
-
-# Improvement
-
-
-def test_improving_saves_a_new_scored_version_and_keeps_the_original(start):
-    client = start()
-    job = finished_job(client, count=1)
-    original = storage.image_path(job["run_id"], "000").read_bytes()
-
-    response = client.post(f"/api/runs/{job['run_id']}/images/000/improve")
-    events = stream(client, f"/api/jobs/{response.json()['job_id']}/events")
-
-    assert response.status_code == 200
-    assert set(response.json()) == {"job_id"}
-    assert events[0] == {"type": "job_started", "total": 1}
-    assert events[1] == {
-        "type": "progress",
-        "image_index": 0,
-        "step": 1,
-        "total_steps": config.SRMPGD_ITERATIONS,
-    }
-    assert events[-1] == {"type": "job_done"}
-    improved = events[-2]["image"]
-    assert improved["id"] == "000-improved"
-    assert improved["improved_from"] == "000"
-    assert storage.image_path(job["run_id"], "000").read_bytes() == original
-    images = client.get(f"/api/runs/{job['run_id']}").json()["images"]
-    assert {image["id"] for image in images} == {"000", "000-improved"}
-
-
-def test_an_improvement_starts_from_the_image_and_the_code_of_its_run(start):
-    seen = {}
-
-    def improver(pipeline, spec, image, params, on_step, cancel):
-        seen.update(spec=spec, image=image.copy())
-        return image
-
-    client = start(improver=improver)
-    job = finished_job(client, count=1, advanced={"ec": "Q"})
-
-    response = client.post(f"/api/runs/{job['run_id']}/images/000/improve")
-    stream(client, f"/api/jobs/{response.json()['job_id']}/events")
-
-    assert seen["spec"].ec == "Q"
-    with Image.open(storage.image_path(job["run_id"], "000")) as stored:
-        assert seen["image"].tobytes() == stored.convert("RGB").tobytes()
-
-
-def test_an_improved_image_cannot_be_improved_again(start):
-    client = start()
-    job = finished_job(client, count=1)
-    first = client.post(f"/api/runs/{job['run_id']}/images/000/improve").json()
-    stream(client, f"/api/jobs/{first['job_id']}/events")
-
-    response = client.post(f"/api/runs/{job['run_id']}/images/000-improved/improve")
-
-    assert response.status_code == 400
-    assert "already" in response.json()["detail"]
-
-
-def test_improving_the_same_image_again_replaces_its_improved_version(start):
-    client = start()
-    job = finished_job(client, count=1)
-
-    for _ in range(2):
-        response = client.post(f"/api/runs/{job['run_id']}/images/000/improve")
-        assert stream(client, f"/api/jobs/{response.json()['job_id']}/events")[-1] == {
-            "type": "job_done"
-        }
-
-    images = client.get(f"/api/runs/{job['run_id']}").json()["images"]
-    assert sorted(image["id"] for image in images) == ["000", "000-improved"]
-
-
-IMPROVED_PIXEL = (1, 2, 3)
-
-
-def score_by_pixel(improved: int, original: int = 40) -> Callable:
-    """Score the output of `fake_improver` as `improved`, and anything else as `original`."""
-
-    def scorer(image: Image.Image, expected: str) -> FakeReport:
-        return FakeReport(improved if image.getpixel((0, 0)) == IMPROVED_PIXEL else original)
-
-    return scorer
-
-
-def improve_and_follow(client: httpx.Client, run_id: str, image_id: str = "000") -> list[dict]:
-    response = client.post(f"/api/runs/{run_id}/images/{image_id}/improve")
-    assert response.status_code == 200, response.text
-    return stream(client, f"/api/jobs/{response.json()['job_id']}/events")
-
-
-def stored_files(outputs: Path, run_id: str, image_id: str) -> dict[str, bytes]:
-    return {
-        path.name: path.read_bytes()
-        for suffix in ("png", "json")
-        if (path := outputs / run_id / f"{image_id}.{suffix}").exists()
-    }
-
-
-def test_the_improved_image_has_its_own_score_and_the_run_lists_both(start):
-    client = start(scorer=score_by_pixel(improved=90))
-    run_id = finished_job(client, count=1)["run_id"]
-
-    events = improve_and_follow(client, run_id)
-
-    sent = events[-2]["image"]
-    assert sent["score"] == 90
-    assert sent["report"]["score"] == 90
-    assert sent["report"]["expected"] == CONTENT
-    images = client.get(f"/api/runs/{run_id}").json()["images"]
-    assert [(image["id"], image["score"]) for image in images] == [("000-improved", 90), ("000", 40)]
-    assert [image["improved_from"] for image in images] == ["000", None]
-    assert images[0]["report"] == sent["report"]
-    assert images[1]["report"]["score"] == 40
-    assert images[0]["url"] == f"/api/runs/{run_id}/images/000-improved/file"
-
-
-def test_the_improved_file_is_the_result_of_the_improver(start):
-    client = start()
-    run_id = finished_job(client, count=1)["run_id"]
-
-    improve_and_follow(client, run_id)
-
-    response = client.get(f"/api/runs/{run_id}/images/000-improved/file")
-    assert response.status_code == 200
-    with Image.open(storage.image_path(run_id, "000-improved")) as stored:
-        assert stored.getpixel((0, 0)) == IMPROVED_PIXEL
-
-
-def test_an_improvement_that_scores_lower_is_listed_after_its_original(start):
-    client = start(scorer=score_by_pixel(improved=10))
-    run_id = finished_job(client, count=1)["run_id"]
-
-    improve_and_follow(client, run_id)
-
-    images = client.get(f"/api/runs/{run_id}").json()["images"]
-    assert [image["id"] for image in images] == ["000", "000-improved"]
-
-
-def test_the_improvement_records_its_parameters_and_duration(start):
-    client = start()
-    run_id = finished_job(client, count=1)["run_id"]
-
-    improve_and_follow(client, run_id)
-
-    images = {image["id"]: image for image in client.get(f"/api/runs/{run_id}").json()["images"]}
-    improved, original = images["000-improved"], images["000"]
-    assert improved["seed"] == original["seed"]
-    assert improved["duration_seconds"] >= 0
-    assert improved["parameters"]["improvement"] == {
-        "iterations": config.SRMPGD_ITERATIONS,
-        "learning_rate": config.SRMPGD_LEARNING_RATE,
-        "scanning_weight": config.SRMPGD_SCANNING_WEIGHT,
-    }
-    assert "improvement" not in original["parameters"]
-
-
-def test_improving_changes_neither_file_of_the_original(start, outputs):
-    client = start(scorer=score_by_pixel(improved=90))
-    run_id = finished_job(client, count=1)["run_id"]
-    before = stored_files(outputs, run_id, "000")
-    assert set(before) == {"000.png", "000.json"}
-
-    improve_and_follow(client, run_id)
-    improve_and_follow(client, run_id)
-
-    assert stored_files(outputs, run_id, "000") == before
-
-
-def test_improving_twice_keeps_only_the_newest_result(start, outputs):
-    colours = iter([(10, 10, 10), (20, 20, 20)])
-
-    def improver(pipeline, spec, image, params, on_step, cancel):
-        return Image.new("RGB", image.size, next(colours))
-
-    def scorer(image: Image.Image, expected: str) -> FakeReport:
-        return FakeReport({(10, 10, 10): 50, (20, 20, 20): 70}.get(image.getpixel((0, 0)), 40))
-
-    client = start(improver=improver, scorer=scorer)
-    run_id = finished_job(client, count=1)["run_id"]
-
-    improve_and_follow(client, run_id)
-    assert client.get(f"/api/runs/{run_id}").json()["images"][0]["score"] == 50
-    improve_and_follow(client, run_id)
-
-    images = client.get(f"/api/runs/{run_id}").json()["images"]
-    assert [(image["id"], image["score"]) for image in images] == [("000-improved", 70), ("000", 40)]
-    with Image.open(storage.image_path(run_id, "000-improved")) as stored:
-        assert stored.getpixel((0, 0)) == (20, 20, 20)
-    assert sorted(path.name for path in (outputs / run_id).iterdir()) == [
-        "000-improved.json",
-        "000-improved.png",
-        "000.json",
-        "000.png",
-        "run.json",
-    ]
-
-
-def stopping_improver(pipeline, spec, image, params, on_step, cancel):
-    """Report a step, then wait for the cancel like the real one does at the end of an iteration."""
-    on_step(1, params.iterations)
-    assert cancel.wait(WAIT), "the job was not cancelled"
-    raise GenerationCancelled
-
-
-def cancel_improvement(client: httpx.Client, run_id: str) -> list[dict]:
-    response = client.post(f"/api/runs/{run_id}/images/000/improve")
-    job_id = response.json()["job_id"]
-    deadline = time.monotonic() + WAIT
-    with client.stream("GET", f"/api/jobs/{job_id}/events") as events:
-        lines = events.iter_lines()
-        received = []
-        for line in lines:
-            assert time.monotonic() < deadline, "the job did not end"
-            if not line.startswith("data: "):
-                continue
-            received.append(json.loads(line.removeprefix("data: ")))
-            if received[-1]["type"] == "progress":
-                assert client.post(f"/api/jobs/{job_id}/cancel").json() == {"cancelled": True}
-    return received
-
-
-def test_a_cancelled_improvement_saves_nothing(start, outputs):
-    client = start(improver=stopping_improver)
-    run_id = finished_job(client, count=1)["run_id"]
-    before = stored_files(outputs, run_id, "000")
-
-    events = cancel_improvement(client, run_id)
-
-    assert events[-1] == {"type": "job_cancelled"}
-    assert not [event for event in events if event["type"] == "image_ready"]
-    assert stored_files(outputs, run_id, "000-improved") == {}
-    assert stored_files(outputs, run_id, "000") == before
-
-
-def test_a_cancelled_improvement_leaves_the_earlier_one(start, outputs):
-    improvers = iter([fake_improver, stopping_improver])
-    client = start(
-        improver=lambda *arguments: next(improvers)(*arguments),
-        scorer=score_by_pixel(improved=90),
-    )
-    run_id = finished_job(client, count=1)["run_id"]
-    improve_and_follow(client, run_id)
-    before = stored_files(outputs, run_id, "000-improved")
-
-    assert cancel_improvement(client, run_id)[-1] == {"type": "job_cancelled"}
-
-    assert stored_files(outputs, run_id, "000-improved") == before
-    assert client.get(f"/api/runs/{run_id}").json()["images"][0]["id"] == "000-improved"
-
-
-def test_a_failed_improvement_is_a_job_error_and_keeps_the_original(start, outputs):
-    def improver(pipeline, spec, image, params, on_step, cancel):
-        raise RuntimeError("the GPU ran out of memory")
-
-    client = start(improver=improver)
-    run_id = finished_job(client, count=1)["run_id"]
-    before = stored_files(outputs, run_id, "000")
-
-    events = improve_and_follow(client, run_id)
-
-    assert events[-1] == {"type": "job_error", "message": "the GPU ran out of memory"}
-    assert stored_files(outputs, run_id, "000-improved") == {}
-    assert stored_files(outputs, run_id, "000") == before
-
-
-def test_an_image_of_the_wrong_size_is_refused_before_anything_is_queued(start, outputs):
-    calls = []
-
-    def improver(pipeline, spec, image, params, on_step, cancel):
-        calls.append(image)
-        return image
-
-    client = start(improver=improver)
-    run_id = storage.create_run(CONTENT, "old", 1, {})
-    storage.save_image(run_id, "000", Image.new("RGB", (32, 32)), 1, {}, FakeReport().to_dict(), 1.0)
-
-    response = client.post(f"/api/runs/{run_id}/images/000/improve")
-
-    assert response.status_code == 400
-    assert "pixels per side" in response.json()["detail"]
-    assert calls == []
-    assert stored_files(outputs, run_id, "000-improved") == {}
-
-
-def test_an_improvement_waits_for_the_job_before_it(start):
-    generating = threading.Event()
-    release = threading.Event()
-    started_during_generation = []
-
-    def generator(pipeline, spec, prompt, seed, params, on_step, cancel):
-        if prompt == "blocked":
-            generating.set()
-            release.wait(WAIT)
-        return Image.new("RGB", (spec.canvas, spec.canvas), (9, 9, 9))
-
-    def improver(pipeline, spec, image, params, on_step, cancel):
-        started_during_generation.append(not release.is_set())
-        return image
-
-    client = start(generator=generator, improver=improver)
-    run_id = finished_job(client, count=1)["run_id"]
-    blocking = start_job(client, count=1, prompt="blocked")
-    assert generating.wait(WAIT)
-
-    improving = client.post(f"/api/runs/{run_id}/images/000/improve").json()
-    time.sleep(0.2)
-    release.set()
-
-    assert stream(client, f"/api/jobs/{improving['job_id']}/events")[-1] == {"type": "job_done"}
-    assert stream(client, f"/api/jobs/{blocking['job_id']}/events")[-1] == {"type": "job_done"}
-    assert started_during_generation == [False]
 
 
 # Path traversal
@@ -692,7 +370,6 @@ def test_a_traversal_in_a_run_id_is_refused(start, secret, bad):
 
     assert_refused(client.get(f"/api/runs/{bad}"))
     assert_refused(client.get(f"/api/runs/{bad}/images/000/file"))
-    assert_refused(client.post(f"/api/runs/{bad}/images/000/improve"))
 
 
 @pytest.mark.parametrize("bad", TRAVERSALS)
@@ -701,7 +378,6 @@ def test_a_traversal_in_an_image_id_is_refused(start, secret, bad):
     job = finished_job(client, count=1)
 
     assert_refused(client.get(f"/api/runs/{job['run_id']}/images/{bad}/file"))
-    assert_refused(client.post(f"/api/runs/{job['run_id']}/images/{bad}/improve"))
 
 
 def test_a_malformed_id_is_a_400_with_a_message(start):
@@ -807,18 +483,6 @@ def test_a_lower_error_correction_allows_longer_content(start):
 
 def test_the_default_limit_is_1024():
     assert config.MAX_CANVAS == 1024
-
-
-def test_an_old_run_above_the_canvas_limit_cannot_be_improved(start, outputs):
-    client = start()
-    content = "x" * 59
-    run_id = storage.create_run(content, "old", 1, {})
-    storage.save_image(run_id, "000", Image.new("RGB", (32, 32)), 1, {}, FakeReport().to_dict(), 1.0)
-
-    response = client.post(f"/api/runs/{run_id}/images/000/improve")
-
-    assert response.status_code == 400
-    assert "1024 px" in response.json()["detail"]
 
 
 @pytest.mark.parametrize(

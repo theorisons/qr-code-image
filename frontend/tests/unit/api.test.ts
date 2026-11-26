@@ -105,21 +105,6 @@ describe("API client", () => {
     assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), shownBytes);
   });
 
-  it("improves an image once", async () => {
-    const { job_id, run_id } = await client.startJob({ ...BODY, count: 1 });
-    await collectJob(client, job_id);
-
-    const improvement = await client.improveImage(run_id, "000");
-    const events = await collectJob(client, improvement.job_id);
-    assert.equal(events.at(-1)?.type, "job_done");
-
-    const run = await client.getRun(run_id);
-    const improved = run.images.find((image) => image.id === "000-improved");
-    assert.equal(improved?.improved_from, "000");
-    assert.equal(improved?.parameters.improvement?.iterations, 20);
-    await assert.rejects(client.improveImage(run_id, "000-improved"), /already an improved/);
-  });
-
   it("reads the system status", async () => {
     await configure(baseUrl, { modelsReady: false });
     const status = await client.getSystem();

@@ -10,7 +10,6 @@ A local tool that generates images hiding a scannable QR code, and scores how we
 - Never commit model weights, `outputs/`, `models/`, `.venv`, `node_modules` or `.claude/settings.local.json`.
 - One GPU job at a time. Tests marked `gpu` run one after another, never in parallel.
 - Code, comments, UI text and repository docs are in English.
-- Reused DiffQRCoder code stays in `backend/qrimage/generation/third_party/diffqrcoder/`, with attribution. The README cites the paper.
 - Tell the user before a new heavy download or install. Only the tasks that name one may do it.
 
 ## Testing
@@ -37,7 +36,7 @@ From `frontend/`, with Node 24 or newer, which runs TypeScript directly:
 
 Each phase in `docs/phases/` is one commit and one push on `main`. `docs/phases/README.md` lists them. Phase 0 only checks the orchestration and commits nothing.
 
-To run a phase, open Claude Code at the repository root, on `main`, and ask it to run the `run-phase` workflow with the arguments `{"phase": <number>}`, for example `{"phase": 7}`. The workflow is defined in `.claude/workflows/run-phase.js`. To restart a phase at one of its tasks and keep the work of the earlier ones, add the task: `{"phase": 7, "from": "7.3"}`.
+To run a phase, open Claude Code at the repository root, on `main`, and ask it to run the `run-phase` workflow with the arguments `{"phase": <number>}`, for example `{"phase": 6}`. The workflow is defined in `.claude/workflows/run-phase.js`. To restart a phase at one of its tasks and keep the work of the earlier ones, add the task: `{"phase": 6, "from": "6.3"}`.
 
 For each task, a new agent builds it and another new agent tests it without seeing how it was built. A failed test goes to a new fixing agent, at most twice. Then a phase check runs everything, and only then does the commit and push happen. Anything failing stops the phase with no commit.
 

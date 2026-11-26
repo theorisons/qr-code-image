@@ -17,7 +17,6 @@ TEXT = (ROOT / "NOTICE.md").read_text()
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())
 PACKAGE = json.loads((ROOT / "frontend/package.json").read_text())
 LOCK = json.loads((ROOT / "frontend/package-lock.json").read_text())["packages"]
-DIFFQRCODER_README = (ROOT / "backend/qrimage/generation/third_party/diffqrcoder/README.md").read_text()
 
 # What the metadata of a Python package says for each licence named in NOTICE.md.
 METADATA_WORDING = {
@@ -125,14 +124,6 @@ def test_this_project_is_mit():
     assert PYPROJECT["project"]["license"] == "MIT"
 
 
-def test_diffqrcoder_is_listed_at_the_reused_commit():
-    commit = re.search(r"commit `([0-9a-f]{40})`", DIFFQRCODER_README).group(1)
-    reused = section("Reused code")
-    assert commit in reused
-    assert "MIT according to its README" in reused
-    assert "arXiv:2409.06355" in reused
-
-
 @pytest.mark.parametrize(
     ("source", "name", "licence"),
     [
@@ -157,17 +148,6 @@ def test_wechat_models_are_listed():
 @pytest.mark.parametrize("restriction", RESTRICTIONS)
 def test_lists_the_use_restrictions(restriction):
     assert restriction in section("Models")
-
-
-def test_says_vgg16_weights_are_not_used():
-    assert "### VGG16 weights\n\nNot used." in TEXT
-
-
-def test_the_code_really_does_not_use_vgg16():
-    for path in (ROOT / "backend/qrimage").rglob("*.py"):
-        code = path.read_text()
-        assert not re.search(r"^\s*(from|import)\s+torchvision", code, flags=re.MULTILINE), path
-        assert not re.search(r"\bvgg16\s*\(", code, flags=re.IGNORECASE), path
 
 
 def test_mentions_the_trademark():

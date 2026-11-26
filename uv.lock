@@ -569,7 +569,6 @@ dependencies = [
     { name = "safetensors" },
     { name = "sse-starlette" },
     { name = "torch" },
-    { name = "torchvision" },
     { name = "transformers" },
     { name = "uvicorn" },
     { name = "zxing-cpp" },
@@ -595,7 +594,6 @@ requires-dist = [
     { name = "safetensors" },
     { name = "sse-starlette" },
     { name = "torch" },
-    { name = "torchvision" },
     { name = "transformers" },
     { name = "uvicorn" },
     { name = "zxing-cpp" },
@@ -782,19 +780,6 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/17/24/7b9b755e8c4dd2395c6a94bab6a4ed8aded1735ff2538bc63cbba8abeddd/torch-2.15.0-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:593e5fd0c204284890d1c3dff643be34e549e1d24523e13402510f960d4da438", size = 138558517, upload-time = "2026-10-28T15:16:35.918Z" },
-]
-
-[[package]]
-name = "torchvision"
-version = "0.29.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-    { name = "pillow" },
-    { name = "torch" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/ec/ce97c46e5322b588b95be388f2c21878d014ca20838478e7aab59edd128a/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl", hash = "sha256:d412494ff011f24c884a3cffd33eba1cb45a0299d4e26c1e175113f9d3b3ebc7", size = 1823414, upload-time = "2026-10-28T15:21:31.892Z" },
 ]
 
 [[package]]

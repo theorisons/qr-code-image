@@ -272,14 +272,7 @@
         "score": 0,
         "successful_reads": 0,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 7.52,
-          "score": 12,
-          "successful_reads": 3,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -290,14 +283,7 @@
         "score": 25,
         "successful_reads": 6,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 6.52,
-          "score": 38,
-          "successful_reads": 9,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -308,14 +294,7 @@
         "score": 17,
         "successful_reads": 4,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 6.37,
-          "score": 21,
-          "successful_reads": 5,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -326,14 +305,7 @@
         "score": 42,
         "successful_reads": 10,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 7.38,
-          "score": 67,
-          "successful_reads": 16,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a watercolor painting of a forest",
@@ -344,14 +316,7 @@
         "score": 38,
         "successful_reads": 9,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 8.41,
-          "score": 58,
-          "successful_reads": 14,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a medieval city seen from above, detailed illustration",
@@ -362,14 +327,7 @@
         "score": 4,
         "successful_reads": 1,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 12.77,
-          "score": 4,
-          "successful_reads": 1,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -391,14 +349,7 @@
         "score": 4,
         "successful_reads": 1,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 10.64,
-          "score": 0,
-          "successful_reads": 0,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -420,14 +371,7 @@
         "score": 46,
         "successful_reads": 11,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 2.73,
-          "score": 50,
-          "successful_reads": 12,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a medieval city seen from above, detailed illustration",
@@ -438,14 +382,7 @@
         "score": 8,
         "successful_reads": 2,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 11.99,
-          "score": 12,
-          "successful_reads": 3,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -456,14 +393,7 @@
         "score": 8,
         "successful_reads": 2,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 8.33,
-          "score": 54,
-          "successful_reads": 13,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -474,14 +404,7 @@
         "score": 21,
         "successful_reads": 5,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 10.68,
-          "score": 12,
-          "successful_reads": 3,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -492,14 +415,7 @@
         "score": 38,
         "successful_reads": 9,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 8.3,
-          "score": 29,
-          "successful_reads": 7,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a watercolor painting of a forest",
@@ -510,14 +426,7 @@
         "score": 46,
         "successful_reads": 11,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 11.11,
-          "score": 46,
-          "successful_reads": 11,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a medieval city seen from above, detailed illustration",
@@ -528,14 +437,7 @@
         "score": 4,
         "successful_reads": 1,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 11.12,
-          "score": 17,
-          "successful_reads": 4,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -546,14 +448,7 @@
         "score": 17,
         "successful_reads": 4,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 9.68,
-          "score": 38,
-          "successful_reads": 9,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -564,14 +459,7 @@
         "score": 12,
         "successful_reads": 3,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 9.67,
-          "score": 12,
-          "successful_reads": 3,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -604,14 +492,7 @@
         "score": 12,
         "successful_reads": 3,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 8.44,
-          "score": 12,
-          "successful_reads": 3,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -622,14 +503,7 @@
         "score": 33,
         "successful_reads": 8,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 8.51,
-          "score": 62,
-          "successful_reads": 15,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -640,14 +514,7 @@
         "score": 29,
         "successful_reads": 7,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 9.52,
-          "score": 62,
-          "successful_reads": 15,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -658,14 +525,7 @@
         "score": 29,
         "successful_reads": 7,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 9.15,
-          "score": 50,
-          "successful_reads": 12,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a watercolor painting of a forest",
@@ -687,14 +547,7 @@
         "score": 0,
         "successful_reads": 0,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 6.13,
-          "score": 42,
-          "successful_reads": 10,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -705,14 +558,7 @@
         "score": 29,
         "successful_reads": 7,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 6.18,
-          "score": 29,
-          "successful_reads": 7,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -723,14 +569,7 @@
         "score": 4,
         "successful_reads": 1,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 7.18,
-          "score": 21,
-          "successful_reads": 5,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -741,14 +580,7 @@
         "score": 25,
         "successful_reads": 6,
         "total_reads": 24,
-        "power": "AC Power",
-        "improvement": {
-          "seconds": 7.79,
-          "score": 50,
-          "successful_reads": 12,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "AC Power"
       },
       {
         "prompt": "a watercolor painting of a forest",
@@ -770,14 +602,7 @@
         "score": 0,
         "successful_reads": 0,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 11.8,
-          "score": 8,
-          "successful_reads": 2,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -788,14 +613,7 @@
         "score": 46,
         "successful_reads": 11,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 5.49,
-          "score": 54,
-          "successful_reads": 13,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -806,14 +624,7 @@
         "score": 29,
         "successful_reads": 7,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 8.92,
-          "score": 38,
-          "successful_reads": 9,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -835,14 +646,7 @@
         "score": 46,
         "successful_reads": 11,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 10.54,
-          "score": 33,
-          "successful_reads": 8,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a medieval city seen from above, detailed illustration",
@@ -853,14 +657,7 @@
         "score": 4,
         "successful_reads": 1,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 6.64,
-          "score": 29,
-          "successful_reads": 7,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -871,14 +668,7 @@
         "score": 17,
         "successful_reads": 4,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 7.63,
-          "score": 21,
-          "successful_reads": 5,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -889,14 +679,7 @@
         "score": 17,
         "successful_reads": 4,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 8.14,
-          "score": 29,
-          "successful_reads": 7,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -929,14 +712,7 @@
         "score": 8,
         "successful_reads": 2,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 6.95,
-          "score": 8,
-          "successful_reads": 2,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -947,14 +723,7 @@
         "score": 8,
         "successful_reads": 2,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 6.76,
-          "score": 8,
-          "successful_reads": 2,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -976,14 +745,7 @@
         "score": 46,
         "successful_reads": 11,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 9.75,
-          "score": 58,
-          "successful_reads": 14,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a watercolor painting of a forest",
@@ -1005,14 +767,7 @@
         "score": 4,
         "successful_reads": 1,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 35.15,
-          "score": 54,
-          "successful_reads": 13,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a bowl of ramen on a wooden table, photograph",
@@ -1023,14 +778,7 @@
         "score": 17,
         "successful_reads": 4,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 6.9,
-          "score": 67,
-          "successful_reads": 16,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a coral reef with colorful fish, underwater photograph",
@@ -1041,14 +789,7 @@
         "score": 29,
         "successful_reads": 7,
         "total_reads": 24,
-        "power": "Battery Power",
-        "improvement": {
-          "seconds": 5.49,
-          "score": 46,
-          "successful_reads": 11,
-          "total_reads": 24,
-          "power": "Battery Power"
-        }
+        "power": "Battery Power"
       },
       {
         "prompt": "a snowy mountain village at night, oil painting",
@@ -1069,11 +810,6 @@
       "guidance_scale": 7.5,
       "controlnet_scale": 1.3,
       "negative_prompt": "blurry, low quality, deformed"
-    },
-    "improvement_parameters": {
-      "iterations": 20,
-      "learning_rate": 0.1,
-      "scanning_weight": 500
     }
   }
 }

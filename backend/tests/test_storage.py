@@ -67,7 +67,6 @@ def test_saving_then_reading_a_run_returns_the_same_data():
         "score": 75,
         "report": report(75),
         "seed": 42,
-        "improved_from": None,
         "parameters": PARAMETERS,
         "duration_seconds": 12.35,
     }
@@ -84,14 +83,13 @@ def test_the_saved_png_has_the_same_pixels():
 
 
 def test_the_folder_follows_the_documented_layout(outputs: Path):
-    run_id = make_run(10)
-    storage.save_image(run_id, "000-improved", picture(), 0, PARAMETERS, report(20), 2.0)
+    run_id = make_run(10, 20)
 
     assert sorted(path.name for path in (outputs / run_id).iterdir()) == [
-        "000-improved.json",
-        "000-improved.png",
         "000.json",
         "000.png",
+        "001.json",
+        "001.png",
         "run.json",
     ]
     assert set(json.loads((outputs / run_id / "run.json").read_text())) == {
@@ -121,15 +119,6 @@ def test_images_are_sorted_by_score_best_first():
 def test_equal_scores_are_ordered_by_id():
     run = storage.read_run(make_run(50, 50, 50))
     assert [image["id"] for image in run["images"]] == ["000", "001", "002"]
-
-
-def test_an_improved_image_names_its_original_and_ranks_with_the_others():
-    run_id = make_run(40)
-    saved = storage.save_image(run_id, "000-improved", picture(), 0, PARAMETERS, report(95), 3.0)
-
-    assert saved["improved_from"] == "000"
-    run = storage.read_run(run_id)
-    assert [image["id"] for image in run["images"]] == ["000-improved", "000"]
 
 
 def test_runs_are_listed_newest_first():

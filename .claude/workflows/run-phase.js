@@ -13,13 +13,12 @@ export const meta = {
 const PHASES = {
   0: { file: '0-smoke.md', commit: null, tasks: ['0.1'] },
   1: { file: '1-score.md', commit: 'feat: add scannability score', tasks: ['1.1', '1.2', '1.3', '1.4', '1.5'] },
-  2: { file: '2-gpu.md', commit: 'feat: generate and improve QR images on the Mac GPU', tasks: ['2.1', '2.2', '2.3', '2.4'] },
+  2: { file: '2-gpu.md', commit: 'feat: generate QR images on the Mac GPU', tasks: ['2.1', '2.2', '2.3'] },
   3: { file: '3-api.md', commit: 'feat: add local API with job queue and storage', tasks: ['3.1', '3.2', '3.3', '3.4'] },
   4: { file: '4-ui.md', commit: 'feat: add web interface', tasks: ['4.1', '4.2', '4.3', '4.4', '4.5', '4.6'] },
-  5: { file: '5-improve.md', commit: 'feat: add image improvement from the interface', tasks: ['5.1', '5.2'] },
-  6: { file: '6-packaging.md', commit: 'feat: add one-command install and launch', tasks: ['6.1', '6.2', '6.3', '6.4'] },
-  7: { file: '7-docs.md', commit: 'docs: add README, licences and agent guide', tasks: ['7.1', '7.2', '7.3'] },
-  8: { file: '8-benchmark.md', commit: 'test: add end-to-end check and benchmark results', tasks: ['8.1', '8.2', '8.3'] },
+  5: { file: '5-packaging.md', commit: 'feat: add one-command install and launch', tasks: ['5.1', '5.2', '5.3', '5.4'] },
+  6: { file: '6-docs.md', commit: 'docs: add README, licences and agent guide', tasks: ['6.1', '6.2', '6.3'] },
+  7: { file: '7-benchmark.md', commit: 'test: add end-to-end check and benchmark results', tasks: ['7.1', '7.2', '7.3'] },
 }
 
 const MAX_FIX_ROUNDS = 2

@@ -19,7 +19,7 @@ from qrimage import config
 
 # Checked with fullmatch before any id touches a path, which also refuses path traversal.
 _RUN_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{6}")
-_IMAGE_ID = re.compile(r"\d{3}(-improved)?")
+_IMAGE_ID = re.compile(r"\d{3}")
 
 _RUN_FIELDS = {
     "content": str,
@@ -105,7 +105,6 @@ def _png_is_complete(path: Path) -> bool:
 
 
 def _image_record(run_id: str, image_id: str, details: dict[str, Any]) -> dict[str, Any]:
-    improved = image_id.endswith("-improved")
     return {
         "id": image_id,
         "run_id": run_id,
@@ -113,7 +112,6 @@ def _image_record(run_id: str, image_id: str, details: dict[str, Any]) -> dict[s
         "score": details["report"]["score"],
         "report": details["report"],
         "seed": details["seed"],
-        "improved_from": image_id.removesuffix("-improved") if improved else None,
         "parameters": details["parameters"],
         "duration_seconds": details["duration_seconds"],
     }

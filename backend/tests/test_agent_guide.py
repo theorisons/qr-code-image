@@ -126,7 +126,7 @@ def test_the_path_search_finds_the_paths_it_should():
         "docs/phases/",
         "generation/models.py",
         "components/Studio.tsx",
-        "backend/qrimage/generation/third_party/diffqrcoder/",
+        "docs/architecture.md",
     } <= paths
     assert not is_path("/api/runs")
     assert not is_path("run.json")
@@ -184,7 +184,7 @@ def test_agents_says_how_to_run_a_phase():
 
 
 def test_the_restart_option_in_agents_is_read_by_the_workflow():
-    assert '`{"phase": 7, "from": "7.3"}`' in AGENTS
+    assert '`{"phase": 6, "from": "6.3"}`' in AGENTS
     assert "args.from" in WORKFLOW
 
 

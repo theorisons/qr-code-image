@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import type { Run, ScoreReport } from "../../lib/api.ts";
+import type { ScoreReport } from "../../lib/api.ts";
 import { field, galleryImages, generateButton, progress } from "../e2e/helpers.ts";
 
 const BACKEND_URL = "http://127.0.0.1:8765";
@@ -19,7 +19,6 @@ const SEED = 571866649;
 
 const FIRST_IMAGE_MS = 240_000;
 const NEXT_IMAGE_MS = 180_000;
-const IMPROVEMENT_MS = 180_000;
 
 interface StoredImage {
   id: string;
@@ -93,7 +92,7 @@ async function expectDetailsMatchReport(dialog: Locator, report: ScoreReport): P
   }
 }
 
-test("a real run, from the form to an improved image", async ({ page }) => {
+test("a real run, from the form to a downloaded image", async ({ page }) => {
   test.setTimeout(510_000);
 
   // A missing model would make the page start a download: never from a test.
@@ -132,15 +131,15 @@ test("a real run, from the form to an improved image", async ({ page }) => {
 
   // Open one.
   const imageId = order[order.length - 1];
-  const original = (await storedImages(runId)).get(imageId) as StoredImage;
+  const opened = (await storedImages(runId)).get(imageId) as StoredImage;
   await tile(page, imageId).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expectDetailsMatchReport(dialog, original.report);
-  const originalBytes = await readFile(png(runId, imageId));
+  await expectDetailsMatchReport(dialog, opened.report);
+  const storedBytes = await readFile(png(runId, imageId));
   await expect
     .poll(() => dialog.getByRole("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
-    .toBe(originalBytes.readUInt32BE(16)); // PNG width, in its header
+    .toBe(storedBytes.readUInt32BE(16)); // PNG width, in its header
 
   // Download it: the very file stored in outputs/.
   const [download] = await Promise.all([
@@ -149,31 +148,8 @@ test("a real run, from the form to an improved image", async ({ page }) => {
   ]);
   expect(download.suggestedFilename()).toMatch(/\.png$/);
   const downloaded = await readFile(await download.path());
-  expect(fingerprint(downloaded)).toBe(fingerprint(originalBytes));
-
-  // Improve it.
-  const originalJson = await readFile(resolve(OUTPUTS, runId, `${imageId}.json`));
-  await dialog.getByRole("button", { name: "Improve", exact: true }).click();
-  await expect(dialog.getByTestId("comparison")).toBeVisible({ timeout: IMPROVEMENT_MS });
-  await expect(dialog.getByTestId("improve-status")).toHaveText("Improvement finished.");
-
-  const improvedId = `${imageId}-improved`;
-  const improved = (await storedImages(runId)).get(improvedId) as StoredImage;
-  expect(improved, "the improved image is not in outputs/").toBeDefined();
-  const run: Run = await (await page.request.get(`${BACKEND_URL}/api/runs/${runId}`)).json();
-  expect(run.images.find(({ id }) => id === improvedId)?.improved_from).toBe(imageId);
-  await expect(dialog.getByTestId("comparison-score")).toHaveText([
-    `Before: score ${original.score}`,
-    `After: score ${improved.score}`,
-  ]);
-  console.log(`Improved ${imageId}: ${original.score} -> ${improved.score}`);
-  expect(fingerprint(await readFile(png(runId, imageId)))).toBe(fingerprint(originalBytes));
-  expect(fingerprint(await readFile(resolve(OUTPUTS, runId, `${imageId}.json`)))).toBe(
-    fingerprint(originalJson),
-  );
+  expect(fingerprint(downloaded)).toBe(fingerprint(storedBytes));
 
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
-  await expect(galleryImages(page)).toHaveCount(COUNT + 1);
-  await expectScreenMatchesOutputs(page, runId, COUNT + 1);
 });

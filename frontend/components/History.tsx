@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { Run, RunImage } from "../lib/api.ts";
 import { api } from "../lib/api.ts";
 import { galleryFromRun } from "../lib/gallery.ts";
-import { withImproved } from "../lib/improvement.ts";
 import { Gallery } from "./Gallery.tsx";
 
 /** `created_at` is the local time of this Mac, written as ISO: read it as it is. */
@@ -15,9 +14,9 @@ function runDate(run: Run): string {
 
 function imagesKept(run: Run): string {
   const noun = run.count === 1 ? "image" : "images";
-  // `count` is what was asked for, and improved versions come on top of it.
-  const generated = run.images.filter((image) => !image.improved_from).length;
-  return generated === run.count ? `${run.count} ${noun}` : `${generated} of ${run.count} ${noun}`;
+  return run.images.length === run.count
+    ? `${run.count} ${noun}`
+    : `${run.images.length} of ${run.count} ${noun}`;
 }
 
 export function RunList({ runs, onReopen }: { runs: Run[]; onReopen: (run: Run) => void }) {
@@ -66,7 +65,7 @@ export function ReopenedRun({
   onBack,
 }: {
   run: Run;
-  onOpen: (image: RunImage, images: RunImage[]) => void;
+  onOpen: (image: RunImage) => void;
   onBack: () => void;
 }) {
   return (
@@ -86,14 +85,7 @@ export function ReopenedRun({
   );
 }
 
-export function History({
-  onOpen,
-  improved = [],
-}: {
-  onOpen: (image: RunImage, images: RunImage[]) => void;
-  /** Versions made since the list was loaded. */
-  improved?: RunImage[];
-}) {
+export function History({ onOpen }: { onOpen: (image: RunImage) => void }) {
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reopened, setReopened] = useState<Run | null>(null);
@@ -110,10 +102,8 @@ export function History({
 
   useEffect(load, [load]);
 
-  const upToDate = (run: Run): Run => ({ ...run, images: withImproved(run.images, improved) });
-
   if (reopened !== null) {
-    return <ReopenedRun run={upToDate(reopened)} onOpen={onOpen} onBack={() => setReopened(null)} />;
+    return <ReopenedRun run={reopened} onOpen={onOpen} onBack={() => setReopened(null)} />;
   }
   if (loadError !== null) {
     return (
@@ -130,5 +120,5 @@ export function History({
   if (runs === null) {
     return <p className="text-sm text-neutral-500">Loading past runs…</p>;
   }
-  return <RunList runs={runs.map(upToDate)} onReopen={setReopened} />;
+  return <RunList runs={runs} onReopen={setReopened} />;
 }

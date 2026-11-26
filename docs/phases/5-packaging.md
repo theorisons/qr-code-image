@@ -1,4 +1,4 @@
-# Phase 6: install and launch
+# Phase 5: install and launch
 
 ## Goal
 
@@ -6,7 +6,7 @@ One command installs, one starts both servers, one stops them.
 
 ## Tasks
 
-### 6.1 Installer
+### 5.1 Installer
 
 `install.sh` checks macOS, Apple Silicon, RAM of at least 16 GB, free disk, and Node 20.9 or newer, and says what to do when one is missing. It installs `uv` if absent, without Homebrew, then Python dependencies and frontend dependencies, and builds the frontend. It can be run again safely.
 
@@ -14,7 +14,7 @@ Acceptance:
 - Each check, forced to fail, prints a clear instruction and exits non-zero.
 - A second run changes nothing and succeeds.
 
-### 6.2 Start and stop
+### 5.2 Start and stop
 
 `./qr start` starts backend and frontend on `127.0.0.1` and opens the browser. `./qr stop` stops both. Ctrl-C also stops both. Refuses to start twice.
 
@@ -23,7 +23,7 @@ Acceptance:
 - Neither port is reachable from a non-loopback address.
 - A second start reports that it is already running.
 
-### 6.3 First-run setup
+### 5.3 First-run setup
 
 When models are missing, the interface shows a download progress bar and unlocks when done, using `/api/setup/events`.
 
@@ -31,7 +31,7 @@ Acceptance:
 - With a fake download: the bar progresses and the form unlocks.
 - An interrupted download shows an error and can be retried.
 
-### 6.4 Load warnings
+### 5.4 Load warnings
 
 Estimate the run duration from measured times, and warn in the form when a setting would slow the Mac too much (large batch, many steps, low RAM preset).
 
