@@ -17,6 +17,8 @@ ARCHITECTURE = (ROOT / "docs/architecture.md").read_text()
 GUIDES = {"AGENTS.md": AGENTS, "docs/architecture.md": ARCHITECTURE}
 INSTALLER = (ROOT / "install.sh").read_text()
 WORKFLOW = (ROOT / ".claude/workflows/run-phase.js").read_text()
+BUILD_DIR = ROOT / "docs/how-it-was-built"
+BUILD_GUIDE = (BUILD_DIR / "README.md").read_text()
 API = (ROOT / "backend/qrimage/api.py").read_text()
 PACKAGE = json.loads((ROOT / "frontend/package.json").read_text())
 LOCK = json.loads((ROOT / "frontend/package-lock.json").read_text())
@@ -123,7 +125,7 @@ def test_the_path_search_finds_the_paths_it_should():
     paths = {path for _, path in written_paths()}
     assert {
         ".claude/workflows/run-phase.js",
-        "docs/phases/",
+        "docs/how-it-was-built/README.md",
         "generation/models.py",
         "components/Studio.tsx",
         "docs/architecture.md",
@@ -176,15 +178,27 @@ def test_agents_says_where_tests_run_from():
     assert "Node 24" in testing
 
 
-def test_agents_says_how_to_run_a_phase():
-    assert '`{"phase": <number>}`' in AGENTS
+def test_agents_points_to_the_build_guide_and_to_contributing():
     assert "`run-phase`" in AGENTS
     assert "`.claude/workflows/run-phase.js`" in AGENTS
-    assert "`docs/phases/README.md`" in AGENTS
+    assert "`docs/how-it-was-built/README.md`" in AGENTS
+    assert "`CONTRIBUTING.md`" in AGENTS
+    assert (ROOT / "CONTRIBUTING.md").is_file()
 
 
-def test_the_restart_option_in_agents_is_read_by_the_workflow():
-    assert '`{"phase": 6, "from": "6.3"}`' in AGENTS
+def test_the_build_guide_says_how_to_run_a_phase():
+    assert '`{"phase": <number>}`' in BUILD_GUIDE
+    assert "`run-phase`" in BUILD_GUIDE
+    assert "`.claude/workflows/run-phase.js`" in BUILD_GUIDE
+
+
+def test_the_workflow_reads_its_briefs_from_the_build_guide_folder():
+    assert "`docs/how-it-was-built/${current.file}`" in WORKFLOW
+    assert "docs/phases" not in WORKFLOW
+
+
+def test_the_restart_option_in_the_build_guide_is_read_by_the_workflow():
+    assert '`{"phase": 6, "from": "6.3"}`' in BUILD_GUIDE
     assert "args.from" in WORKFLOW
 
 
@@ -195,16 +209,16 @@ def test_the_commands_at_the_root_can_be_run(script):
 
 def test_every_phase_of_the_workflow_has_its_brief_and_tasks():
     phases = workflow_phases()
-    assert len(phases) == len(list((ROOT / "docs/phases").glob("[0-9]*.md")))
+    assert len(phases) == len(list(BUILD_DIR.glob("[0-9]*.md")))
     for number, name, tasks in phases:
-        brief = (ROOT / "docs/phases" / name).read_text()
+        brief = (BUILD_DIR / name).read_text()
         assert name.startswith(f"{number}-")
         assert re.findall(r"^### (\d+\.\d+)", brief, flags=re.MULTILINE) == tasks
 
 
 def test_the_phase_without_a_commit_is_stated():
     assert re.search(r"^  0: \{ file: '0-smoke\.md', commit: null,", WORKFLOW, flags=re.MULTILINE)
-    assert "phase 0" in AGENTS.lower()
+    assert "phase 0" in BUILD_GUIDE.lower()
 
 
 def test_node_engine_matches_the_installer():

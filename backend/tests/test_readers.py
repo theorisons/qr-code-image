@@ -1,5 +1,6 @@
 """Checks the three QR readers of docs/architecture.md."""
 
+import hashlib
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -116,7 +117,30 @@ class FakeResponse:
         return None
 
 
-def test_wechat_fetches_each_missing_file_from_the_named_branch(
+def sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def expect_contents(monkeypatch: pytest.MonkeyPatch, contents: dict[str, bytes]) -> None:
+    """Makes each WeChat file expected to hold `contents[name]`."""
+    monkeypatch.setattr(
+        readers_module, "_WECHAT_FILES", {name: sha256(content) for name, content in contents.items()}
+    )
+
+
+WECHAT_BASE = (
+    "https://raw.githubusercontent.com/WeChatCV/opencv_3rdparty/3487ef7cde71d93c6a01bb0b84aa0f22c6128f6b/"
+)
+WECHAT_NAMES = ["detect.prototxt", "detect.caffemodel", "sr.prototxt", "sr.caffemodel"]
+
+
+def test_wechat_files_are_pinned_to_a_commit_and_a_hash() -> None:
+    assert readers_module._WECHAT_URL.format(name="sr.prototxt") == WECHAT_BASE + "sr.prototxt"
+    assert list(readers_module._WECHAT_FILES) == WECHAT_NAMES
+    assert all(len(digest) == 64 for digest in readers_module._WECHAT_FILES.values())
+
+
+def test_wechat_fetches_each_missing_file_from_the_pinned_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     urls = []
@@ -125,6 +149,7 @@ def test_wechat_fetches_each_missing_file_from_the_named_branch(
         urls.append(url)
         return FakeResponse([url.encode()])
 
+    expect_contents(monkeypatch, {name: (WECHAT_BASE + name).encode() for name in WECHAT_NAMES})
     target = tmp_path / "models" / "wechat"
     monkeypatch.setattr(readers_module, "_WECHAT_DIR", target)
     monkeypatch.setattr(readers_module.urllib.request, "urlopen", fake_urlopen)
@@ -133,7 +158,7 @@ def test_wechat_fetches_each_missing_file_from_the_named_branch(
 
     paths = readers_module._wechat_model_paths()
 
-    base = "https://raw.githubusercontent.com/WeChatCV/opencv_3rdparty/wechat_qrcode/"
+    base = WECHAT_BASE
     assert urls == [base + "detect.prototxt", base + "detect.caffemodel", base + "sr.caffemodel"]
     assert [Path(path).name for path in paths] == [
         "detect.prototxt",
@@ -153,6 +178,7 @@ def test_wechat_interrupted_download_leaves_no_partial_file_and_retries(
     def fake_urlopen(url: str, timeout: float) -> FakeResponse:
         return responses.pop(0) if responses else FakeResponse([b"complete"])
 
+    expect_contents(monkeypatch, {name: b"complete" for name in WECHAT_NAMES})
     monkeypatch.setattr(readers_module, "_WECHAT_DIR", tmp_path)
     monkeypatch.setattr(readers_module.urllib.request, "urlopen", fake_urlopen)
 
@@ -163,6 +189,21 @@ def test_wechat_interrupted_download_leaves_no_partial_file_and_retries(
     readers_module._wechat_model_paths()
     assert len(list(tmp_path.iterdir())) == 4
     assert all(path.read_bytes() == b"complete" for path in tmp_path.iterdir())
+
+
+def test_wechat_file_with_the_wrong_hash_is_refused_and_not_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_urlopen(url: str, timeout: float) -> FakeResponse:
+        return FakeResponse([b"tampered"])
+
+    expect_contents(monkeypatch, {name: b"genuine" for name in WECHAT_NAMES})
+    monkeypatch.setattr(readers_module, "_WECHAT_DIR", tmp_path)
+    monkeypatch.setattr(readers_module.urllib.request, "urlopen", fake_urlopen)
+
+    with pytest.raises(ValueError, match="SHA-256"):
+        readers_module._wechat_model_paths()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_wechat_reader_returns_nothing_when_models_cannot_be_fetched(

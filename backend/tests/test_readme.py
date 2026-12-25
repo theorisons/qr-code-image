@@ -19,7 +19,7 @@ TEXT = (ROOT / "README.md").read_text()
 INSTALLER = (ROOT / "install.sh").read_text()
 FEASIBILITY = (ROOT / "docs/feasibility.md").read_text()
 
-SECTIONS = ["What it does", "Requirements", "Install", "Usage", "How the score works", "Limits", "Credits"]
+SECTIONS = ["What it does", "Requirements", "Install", "Usage", "How the score works", "Limits", "Contributing", "Credits"]
 QR_SUBCOMMANDS = {"start", "stop", "score", "try", "demo"}
 PROGRAMS = {"git", "cd", "./install.sh", "./qr"}
 CONTENT_LIMIT_BYTES = 58
@@ -170,7 +170,7 @@ def test_content_limit_matches_the_canvas_limit():
 
 @pytest.mark.parametrize("measure", ["14.0"])
 def test_measured_number_is_in_the_feasibility_report(measure):
-    limits = TEXT.split("## Limits")[1].split("## Credits")[0]
+    limits = TEXT.split("## Limits")[1].split("## Contributing")[0]
     assert measure in limits
     assert re.search(rf"\b{re.escape(measure)}\b", FEASIBILITY)
 

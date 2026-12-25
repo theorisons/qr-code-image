@@ -2,7 +2,7 @@
 
 ## Goal
 
-Prove the whole product works, and produce the numbers for the video.
+Prove the whole product works, and produce the benchmark numbers.
 
 ## Tasks
 
@@ -24,7 +24,7 @@ An image takes about 90 s and a foreground command at most 10 minutes. In 7.2 an
 Acceptance:
 - Results are in `docs/benchmark.md`, and the default matches the conclusion.
 
-### 7.3 Video numbers
+### 7.3 Main benchmark
 
 Generate 50 images over five varied prompts with default settings. Record seconds per image, the share of images scoring 50 or more, and the score distribution. Add a short summary to the README.
 

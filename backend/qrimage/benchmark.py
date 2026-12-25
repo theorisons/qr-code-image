@@ -1,10 +1,10 @@
 """Measurements behind docs/benchmark.md. Their raw data is in docs/benchmark.json.
 
     uv run python -m qrimage.benchmark error-correction [--limit 4]
-    uv run python -m qrimage.benchmark video [--limit 4]
+    uv run python -m qrimage.benchmark main [--limit 4]
     uv run python -m qrimage.benchmark report
 
-`error-correction` and `video` generate and score the next images not yet
+`error-correction` and `main` generate and score the next images not yet
 measured. Each does at most MAX_BATCH per command and saves each image as soon
 as it is done. Run it again until it says nothing is left. `report` then
 rewrites the tables of docs/benchmark.md and the summary of the README from
@@ -45,9 +45,9 @@ LEVELS = ("H", "M")
 # Ten subjects: the five prompts of the feasibility measurements, with two seeds each.
 PAIRS = tuple((prompt, seed + offset) for offset in (0, 1) for prompt, seed in SUBJECTS)
 GOOD_SCORE = 50
-# Fifty images for the video: the same five prompts, with ten seeds each that
+# Fifty images for the main benchmark: the same five prompts, with ten seeds each that
 # the comparison of error correction levels did not use.
-VIDEO_PAIRS = tuple((prompt, seed + offset) for offset in range(10, 20) for prompt, seed in SUBJECTS)
+MAIN_PAIRS = tuple((prompt, seed + offset) for offset in range(10, 20) for prompt, seed in SUBJECTS)
 SCORE_BANDS = ((0, 0), (1, 24), (25, 49), (50, 74), (75, 99), (100, 100))
 
 
@@ -173,18 +173,18 @@ def measure_error_correction(
     return len(pending) - min(limit, len(pending))
 
 
-def video_plan() -> list[dict[str, Any]]:
-    """Return every image of the video numbers."""
-    return [{"prompt": prompt, "seed": seed} for prompt, seed in VIDEO_PAIRS]
+def main_plan() -> list[dict[str, Any]]:
+    """Return every image of the main benchmark."""
+    return [{"prompt": prompt, "seed": seed} for prompt, seed in MAIN_PAIRS]
 
 
-def pending_video_images(done: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return the images of the video plan that are not in `done`, in the order of the plan."""
+def pending_main_images(done: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the images of the main plan that are not in `done`, in the order of the plan."""
     measured = {(image["prompt"], image["seed"]) for image in done}
-    return [image for image in video_plan() if (image["prompt"], image["seed"]) not in measured]
+    return [image for image in main_plan() if (image["prompt"], image["seed"]) not in measured]
 
 
-def measure_video(
+def measure_main(
     limit: int = MAX_BATCH,
     pipeline_loader: Callable[[], Any] = _load_default_pipeline,
     generator: Callable[..., Any] = _generate,
@@ -198,14 +198,14 @@ def measure_video(
 
     spec = build_qr(CONTENT)
     results = load_results()
-    section = results.setdefault("video", {"images": []})
+    section = results.setdefault("main", {"images": []})
     section.update(content=CONTENT, level=spec.ec, parameters=asdict(GenerationParams()))
-    pending = pending_video_images(section["images"])
+    pending = pending_main_images(section["images"])
     if not pending:
         return 0
 
     pipeline = pipeline_loader()
-    folder = IMAGES_DIR / "video"
+    folder = IMAGES_DIR / "main"
     folder.mkdir(parents=True, exist_ok=True)
     for planned in pending[:limit]:
         power = power_source()
@@ -227,7 +227,7 @@ def measure_video(
             }
         )
         _save_results(results)
-        print(f"video: {section['images'][-1]}", flush=True)
+        print(f"main: {section['images'][-1]}", flush=True)
 
     return len(pending) - min(limit, len(pending))
 
@@ -335,15 +335,15 @@ def _band_label(low: int, high: int) -> str:
     return str(low) if low == high else f"{low} to {high}"
 
 
-def _check_video_complete(section: dict[str, Any]) -> None:
+def _check_main_complete(section: dict[str, Any]) -> None:
     images = section["images"]
-    if pending_video_images(images):
-        raise ValueError(f"{len(pending_video_images(images))} images are not generated yet")
+    if pending_main_images(images):
+        raise ValueError(f"{len(pending_main_images(images))} images are not generated yet")
 
 
-def render_video(section: dict[str, Any]) -> str:
-    """Return the part of docs/benchmark.md with the numbers of the video."""
-    _check_video_complete(section)
+def render_main(section: dict[str, Any]) -> str:
+    """Return the part of docs/benchmark.md with the numbers of the main benchmark."""
+    _check_main_complete(section)
     images = section["images"]
     scores = [image["score"] for image in images]
     seconds = [image["seconds"] for image in images]
@@ -390,9 +390,9 @@ def render_video(section: dict[str, Any]) -> str:
     )
 
 
-def render_video_summary(section: dict[str, Any]) -> str:
-    """Return the short summary of the video numbers for the README."""
-    _check_video_complete(section)
+def render_main_summary(section: dict[str, Any]) -> str:
+    """Return the short summary of the main benchmark for the README."""
+    _check_main_complete(section)
     images = section["images"]
     scores = [image["score"] for image in images]
     seconds = statistics.mean(image["seconds"] for image in images)
@@ -430,10 +430,10 @@ def write_report() -> None:
     document = DOC_FILE.read_text() if DOC_FILE.is_file() else DOC_INTRO
     body = "## Error correction: H against M\n\n" + render_error_correction(results["error_correction"])
     document = replace_section(document, "error-correction", body)
-    if "video" in results:
-        document = replace_section(document, "video", "## Video numbers\n\n" + render_video(results["video"]))
+    if "main" in results:
+        document = replace_section(document, "main", "## Main benchmark\n\n" + render_main(results["main"]))
         README_FILE.write_text(
-            replace_section(README_FILE.read_text(), "measured-results", render_video_summary(results["video"]))
+            replace_section(README_FILE.read_text(), "measured-results", render_main_summary(results["main"]))
         )
     DOC_FILE.write_text(document)
 
@@ -443,8 +443,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     compare = commands.add_parser("error-correction", help="measure the next images of H against M")
     compare.add_argument("--limit", type=int, default=MAX_BATCH, help=f"images in this batch, at most {MAX_BATCH}")
-    video = commands.add_parser("video", help="generate the next images of the video numbers")
-    video.add_argument("--limit", type=int, default=MAX_BATCH, help=f"images in this batch, at most {MAX_BATCH}")
+    main_parser = commands.add_parser("main", help="generate the next images of the main benchmark")
+    main_parser.add_argument("--limit", type=int, default=MAX_BATCH, help=f"images in this batch, at most {MAX_BATCH}")
     commands.add_parser("report", help="rewrite docs/benchmark.md and the README from docs/benchmark.json")
     args = parser.parse_args(argv)
 
@@ -452,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         write_report()
         print(DOC_FILE)
     else:
-        measure = {"error-correction": measure_error_correction, "video": measure_video}[args.command]
+        measure = {"error-correction": measure_error_correction, "main": measure_main}[args.command]
         print(f"{args.command}: {measure(args.limit)} images left", flush=True)
     return 0
 

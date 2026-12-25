@@ -358,14 +358,14 @@ def test_the_doc_says_these_are_computer_scores_on_this_mac():
     assert "this one Mac" in text
 
 
-# The numbers of the video
+# The numbers of the main benchmark
 
 
-def real_video() -> dict:
-    return benchmark.load_results()["video"]
+def real_main() -> dict:
+    return benchmark.load_results()["main"]
 
 
-def video_image(prompt, seed, score=30, seconds=60.0, power="AC Power"):
+def main_image(prompt, seed, score=30, seconds=60.0, power="AC Power"):
     return {
         "prompt": prompt,
         "seed": seed,
@@ -379,7 +379,7 @@ def video_image(prompt, seed, score=30, seconds=60.0, power="AC Power"):
     }
 
 
-def video_section(power="AC Power"):
+def main_section(power="AC Power"):
     """Ten images at 60, twenty at 20, ten at 40 and ten at 0, spread over every prompt."""
     scores = [60] * 10 + [20] * 20 + [40] * 10 + [0] * 10
     return {
@@ -387,13 +387,13 @@ def video_section(power="AC Power"):
         "level": "H",
         "parameters": {"steps": 30, "guidance_scale": 7.5, "controlnet_scale": 1.3},
         "images": [
-            video_image(prompt, seed, score, power=power)
-            for (prompt, seed), score in zip(benchmark.VIDEO_PAIRS, scores)
+            main_image(prompt, seed, score, power=power)
+            for (prompt, seed), score in zip(benchmark.MAIN_PAIRS, scores)
         ],
     }
 
 
-class VideoRecorder:
+class MainRecorder:
     """Stands in for the GPU. `scores` maps a seed to its score, 30 otherwise."""
 
     def __init__(self, scores=None, fail_at=None):
@@ -422,7 +422,7 @@ class VideoRecorder:
         return SimpleNamespace(score=score, successful_reads=round(score * 24 / 100), total_reads=24)
 
     def run(self, limit=4):
-        return benchmark.measure_video(
+        return benchmark.measure_main(
             limit,
             pipeline_loader=self.load,
             generator=self.generate,
@@ -435,8 +435,8 @@ class VideoRecorder:
             pass
 
 
-def test_the_video_plan_is_fifty_images_over_five_prompts():
-    plan = benchmark.video_plan()
+def test_the_main_plan_is_fifty_images_over_five_prompts():
+    plan = benchmark.main_plan()
     assert len(plan) == 50
     assert len({(image["prompt"], image["seed"]) for image in plan}) == 50
     prompts = {image["prompt"] for image in plan}
@@ -444,28 +444,28 @@ def test_the_video_plan_is_fifty_images_over_five_prompts():
     assert all(len([image for image in plan if image["prompt"] == prompt]) == 10 for prompt in prompts)
 
 
-def test_the_video_seeds_are_all_different():
-    seeds = [image["seed"] for image in benchmark.video_plan()]
+def test_the_main_seeds_are_all_different():
+    seeds = [image["seed"] for image in benchmark.main_plan()]
     assert len(set(seeds)) == 50
 
 
-def test_the_video_images_do_not_reuse_those_of_the_error_correction_comparison():
+def test_the_main_images_do_not_reuse_those_of_the_error_correction_comparison():
     earlier = {(prompt, seed) for prompt, seed in benchmark.PAIRS}
-    assert not earlier & set(benchmark.VIDEO_PAIRS)
+    assert not earlier & set(benchmark.MAIN_PAIRS)
 
 
-def test_a_video_batch_stops_at_its_limit_and_says_what_is_left(files):
-    recorder = VideoRecorder()
+def test_a_main_batch_stops_at_its_limit_and_says_what_is_left(files):
+    recorder = MainRecorder()
 
     assert recorder.run(limit=3) == 47
 
     assert len(recorder.generated) == 3
-    assert len(benchmark.load_results()["video"]["images"]) == 3
+    assert len(benchmark.load_results()["main"]["images"]) == 3
 
 
 @pytest.mark.parametrize("limit", [0, 5, -1])
-def test_a_video_batch_of_a_refused_size_does_nothing(files, limit):
-    recorder = VideoRecorder()
+def test_a_main_batch_of_a_refused_size_does_nothing(files, limit):
+    recorder = MainRecorder()
 
     with pytest.raises(ValueError):
         recorder.run(limit=limit)
@@ -474,8 +474,8 @@ def test_a_video_batch_of_a_refused_size_does_nothing(files, limit):
     assert not benchmark.RESULTS_FILE.exists()
 
 
-def test_video_batches_add_up_and_never_redo_an_image(files):
-    recorder = VideoRecorder()
+def test_main_batches_add_up_and_never_redo_an_image(files):
+    recorder = MainRecorder()
 
     recorder.generate_all()
 
@@ -483,20 +483,20 @@ def test_video_batches_add_up_and_never_redo_an_image(files):
     assert len(set(recorder.generated)) == 50
 
 
-def test_an_interrupted_video_batch_keeps_what_it_finished_and_continues(files):
-    interrupted = VideoRecorder(fail_at=2)
+def test_an_interrupted_main_batch_keeps_what_it_finished_and_continues(files):
+    interrupted = MainRecorder(fail_at=2)
     with pytest.raises(RuntimeError):
         interrupted.run()
 
-    assert len(benchmark.load_results()["video"]["images"]) == 2
-    following = VideoRecorder()
+    assert len(benchmark.load_results()["main"]["images"]) == 2
+    following = MainRecorder()
     following.run()
     assert not set(following.generated) & set(interrupted.generated)
-    assert len(benchmark.load_results()["video"]["images"]) == 6
+    assert len(benchmark.load_results()["main"]["images"]) == 6
 
 
-def test_a_finished_video_does_not_load_the_models(files):
-    recorder = VideoRecorder()
+def test_a_finished_main_does_not_load_the_models(files):
+    recorder = MainRecorder()
     recorder.generate_all()
     loads = recorder.loads
 
@@ -504,18 +504,18 @@ def test_a_finished_video_does_not_load_the_models(files):
     assert recorder.loads == loads
 
 
-def test_measuring_the_video_keeps_the_error_correction_data(files):
+def test_measuring_the_main_keeps_the_error_correction_data(files):
     benchmark.RESULTS_FILE.write_text(json.dumps({"error_correction": full_section()}))
 
-    VideoRecorder().run(limit=1)
+    MainRecorder().run(limit=1)
 
     assert benchmark.load_results()["error_correction"] == full_section()
 
 
-def test_each_video_image_records_what_the_document_needs(files):
-    VideoRecorder(scores={111: 75}).run(limit=1)
+def test_each_main_image_records_what_the_document_needs(files):
+    MainRecorder(scores={111: 75}).run(limit=1)
 
-    section = benchmark.load_results()["video"]
+    section = benchmark.load_results()["main"]
     image = section["images"][0]
     spec = build_qr(benchmark.CONTENT)
     assert section["content"] == benchmark.CONTENT
@@ -527,21 +527,21 @@ def test_each_video_image_records_what_the_document_needs(files):
     assert (image["score"], image["successful_reads"], image["total_reads"]) == (75, 18, 24)
     assert image["power"] == "AC Power"
     assert image["seconds"] >= 0
-    assert (benchmark.IMAGES_DIR / "video" / "111.png").is_file()
+    assert (benchmark.IMAGES_DIR / "main" / "111.png").is_file()
 
 
-def test_video_report_gives_the_scores():
-    text = benchmark.render_video(video_section())
+def test_main_report_gives_the_scores():
+    text = benchmark.render_main(main_section())
     assert "| 50 | 28.0 | 20 | 0 | 60 | 10 of 50 (20%) |" in text
 
 
-def test_video_report_gives_the_seconds_per_image():
-    text = benchmark.render_video(video_section())
+def test_main_report_gives_the_seconds_per_image():
+    text = benchmark.render_main(main_section())
     assert "| 50 | 60.0 | 60 | 60 |" in text
 
 
-def test_video_report_gives_the_score_distribution():
-    text = benchmark.render_video(video_section())
+def test_main_report_gives_the_score_distribution():
+    text = benchmark.render_main(main_section())
     for row in ("| 0 | 10 |", "| 1 to 24 | 20 |", "| 25 to 49 | 10 |", "| 50 to 74 | 10 |"):
         assert row in text
     assert "| 75 to 99 | 0 |" in text
@@ -553,34 +553,34 @@ def test_every_score_falls_in_exactly_one_band():
         assert sum(low <= score <= high for low, high in benchmark.SCORE_BANDS) == 1
 
 
-def test_video_report_gives_each_prompt_its_numbers():
-    text = benchmark.render_video(video_section())
+def test_main_report_gives_each_prompt_its_numbers():
+    text = benchmark.render_main(main_section())
     for prompt, _ in benchmark.SUBJECTS:
         assert f"| {prompt} | 10 | 28.0 | 2 of 10 (20%) |" in text
 
 
-def test_video_report_states_the_power_source():
-    text = benchmark.render_video(video_section(power="Battery Power"))
+def test_main_report_states_the_power_source():
+    text = benchmark.render_main(main_section(power="Battery Power"))
     assert "from `pmset -g batt`: Battery Power for 50 images." in text
 
 
-def test_video_report_says_these_are_computer_scores_on_this_mac():
-    text = benchmark.render_video(video_section())
+def test_main_report_says_these_are_computer_scores_on_this_mac():
+    text = benchmark.render_main(main_section())
     assert "computer scores" in text
     assert "this one Mac" in text
 
 
-def test_video_report_refuses_missing_images():
-    section = video_section()
+def test_main_report_refuses_missing_images():
+    section = main_section()
     section["images"].pop()
     with pytest.raises(ValueError):
-        benchmark.render_video(section)
+        benchmark.render_main(section)
     with pytest.raises(ValueError):
-        benchmark.render_video_summary(section)
+        benchmark.render_main_summary(section)
 
 
 def test_readme_summary_gives_the_numbers():
-    text = benchmark.render_video_summary(video_section())
+    text = benchmark.render_main_summary(main_section())
     assert "60.0 seconds per image" in text
     assert "10 of 50 (20%) images score 50 or more" in text
     assert "The mean score is 28.0." in text
@@ -594,33 +594,33 @@ README_WITH_MARKERS = "# Title\n\n<!-- measured-results:start -->\nold\n<!-- mea
 
 
 def test_writing_the_report_fills_the_doc_and_the_readme(files):
-    benchmark.RESULTS_FILE.write_text(json.dumps({"error_correction": full_section(), "video": video_section()}))
+    benchmark.RESULTS_FILE.write_text(json.dumps({"error_correction": full_section(), "main": main_section()}))
     benchmark.README_FILE.write_text(README_WITH_MARKERS)
 
     benchmark.write_report()
 
     document = benchmark.DOC_FILE.read_text()
-    assert between(document, "video").startswith("## Video numbers")
+    assert between(document, "main").startswith("## Main benchmark")
     assert between(document, "error-correction").startswith("## Error correction")
     readme = benchmark.README_FILE.read_text()
-    assert between(readme, "measured-results") == benchmark.render_video_summary(video_section())
+    assert between(readme, "measured-results") == benchmark.render_main_summary(main_section())
     assert readme.startswith("# Title")
     assert readme.endswith("## Limits\n")
     assert "old" not in readme
 
 
-def test_writing_the_report_without_the_video_leaves_the_readme_alone(files):
+def test_writing_the_report_without_the_main_leaves_the_readme_alone(files):
     benchmark.RESULTS_FILE.write_text(json.dumps({"error_correction": full_section()}))
     benchmark.README_FILE.write_text(README_WITH_MARKERS)
 
     benchmark.write_report()
 
     assert benchmark.README_FILE.read_text() == README_WITH_MARKERS
-    assert "video:start" not in benchmark.DOC_FILE.read_text()
+    assert "main:start" not in benchmark.DOC_FILE.read_text()
 
 
-def test_writing_the_report_twice_with_the_video_changes_nothing(files):
-    benchmark.RESULTS_FILE.write_text(json.dumps({"error_correction": full_section(), "video": video_section()}))
+def test_writing_the_report_twice_with_the_main_changes_nothing(files):
+    benchmark.RESULTS_FILE.write_text(json.dumps({"error_correction": full_section(), "main": main_section()}))
     benchmark.README_FILE.write_text(README_WITH_MARKERS)
 
     benchmark.write_report()
@@ -632,7 +632,7 @@ def test_writing_the_report_twice_with_the_video_changes_nothing(files):
 
 
 @pytest.mark.parametrize(
-    ("command", "function"), [("error-correction", "measure_error_correction"), ("video", "measure_video")]
+    ("command", "function"), [("error-correction", "measure_error_correction"), ("main", "measure_main")]
 )
 def test_the_commands_run_their_measurement(monkeypatch, capsys, command, function):
     calls = []
@@ -644,18 +644,18 @@ def test_the_commands_run_their_measurement(monkeypatch, capsys, command, functi
     assert f"{command}: 7 images left" in capsys.readouterr().out
 
 
-# The real numbers of the video
+# The real numbers of the main benchmark
 
 
-def test_real_video_has_every_image():
-    images = real_video()["images"]
-    assert not benchmark.pending_video_images(images)
+def test_real_main_has_every_image():
+    images = real_main()["images"]
+    assert not benchmark.pending_main_images(images)
     assert len(images) == 50
     assert len({image["prompt"] for image in images}) == 5
 
 
-def test_real_video_is_on_the_default_settings():
-    section = real_video()
+def test_real_main_is_on_the_default_settings():
+    section = real_main()
     parameters = section["parameters"]
     assert parameters["steps"] == config.STEPS
     assert parameters["guidance_scale"] == config.GUIDANCE_SCALE
@@ -664,29 +664,29 @@ def test_real_video_is_on_the_default_settings():
     assert section["level"] == config.ERROR_CORRECTION
 
 
-def test_real_video_scores_follow_the_score_formula():
-    for image in real_video()["images"]:
+def test_real_main_scores_follow_the_score_formula():
+    for image in real_main()["images"]:
         assert image["total_reads"] == 24
         assert image["score"] == round(100 * image["successful_reads"] / image["total_reads"])
 
 
-def test_real_video_records_time_and_power():
-    for image in real_video()["images"]:
+def test_real_main_records_time_and_power():
+    for image in real_main()["images"]:
         assert image["seconds"] > 0
         assert image["power"] in ("AC Power", "Battery Power")
 
 
-def test_the_doc_has_the_video_numbers_of_the_raw_data():
-    expected = "## Video numbers\n\n" + benchmark.render_video(real_video())
-    assert between(benchmark.DOC_FILE.read_text(), "video") == expected.strip()
+def test_the_doc_has_the_main_numbers_of_the_raw_data():
+    expected = "## Main benchmark\n\n" + benchmark.render_main(real_main())
+    assert between(benchmark.DOC_FILE.read_text(), "main") == expected.strip()
 
 
-def test_the_readme_has_the_video_numbers_of_the_raw_data():
+def test_the_readme_has_the_main_numbers_of_the_raw_data():
     readme = benchmark.README_FILE.read_text()
-    assert between(readme, "measured-results") == benchmark.render_video_summary(real_video()).strip()
+    assert between(readme, "measured-results") == benchmark.render_main_summary(real_main()).strip()
 
 
-def test_the_video_section_says_these_are_computer_scores_on_this_mac():
-    section = between(benchmark.DOC_FILE.read_text(), "video")
+def test_the_main_section_says_these_are_computer_scores_on_this_mac():
+    section = between(benchmark.DOC_FILE.read_text(), "main")
     assert "computer scores" in section
     assert "this one Mac" in section

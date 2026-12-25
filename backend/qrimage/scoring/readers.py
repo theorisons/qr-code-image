@@ -5,6 +5,7 @@ It returns an empty list when it finds nothing, and also when it fails: a reader
 error counts as "not found" and never reaches the score.
 """
 
+import hashlib
 import logging
 import os
 import shutil
@@ -28,9 +29,16 @@ from PIL import Image
 logger = logging.getLogger(__name__)
 
 _WECHAT_DIR = Path(__file__).resolve().parents[3] / "models" / "wechat"
-_WECHAT_URL = "https://raw.githubusercontent.com/WeChatCV/opencv_3rdparty/wechat_qrcode/{name}"
-# In the order the OpenCV constructor takes them.
-_WECHAT_FILES = ("detect.prototxt", "detect.caffemodel", "sr.prototxt", "sr.caffemodel")
+# The last commit of the wechat_qrcode branch, pinned so the score never changes under us.
+_WECHAT_COMMIT = "3487ef7cde71d93c6a01bb0b84aa0f22c6128f6b"
+_WECHAT_URL = f"https://raw.githubusercontent.com/WeChatCV/opencv_3rdparty/{_WECHAT_COMMIT}/{{name}}"
+# SHA-256 of each file at that commit, in the order the OpenCV constructor takes them.
+_WECHAT_FILES = {
+    "detect.prototxt": "e8acfc395caf443a47f15686a9b9207b36cb8f7e6ceb8fbaf6466665e68a9466",
+    "detect.caffemodel": "cc49b8c9babaf45f3037610fe499df38c8819ebda29e90ca9f2e33270f6ef809",
+    "sr.prototxt": "8ae41acba97e8b4a8e741ee350481e49b8e01d787193f470a4c95ee1c02d5b61",
+    "sr.caffemodel": "e5d36889d8e6ef2f1c1f515f807cec03979320ac81792cd8fb927c31fd658ae3",
+}
 _DOWNLOAD_TIMEOUT_SECONDS = 60
 # The OpenCV detector is shared, and only one thread may download or use it.
 _wechat_lock = threading.Lock()
@@ -79,13 +87,17 @@ def _read_zxing(image: Image.Image) -> list[str]:
     return [barcode.text for barcode in barcodes if barcode.text]
 
 
-def _download(url: str, destination: Path) -> None:
-    """Fetch `url` so that `destination` only ever holds a complete file."""
+def _download(url: str, destination: Path, sha256: str) -> None:
+    """Fetch `url` so that `destination` only ever holds a complete file with this SHA-256."""
     file_descriptor, partial = tempfile.mkstemp(dir=destination.parent, prefix=destination.name)
     try:
         with os.fdopen(file_descriptor, "wb") as output:
             with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as response:
                 shutil.copyfileobj(response, output)
+        with open(partial, "rb") as written:
+            found = hashlib.file_digest(written, "sha256").hexdigest()
+        if found != sha256:
+            raise ValueError(f"{destination.name} has SHA-256 {found}, expected {sha256}")
         os.chmod(partial, 0o644)
         os.replace(partial, destination)
     except BaseException:
@@ -96,11 +108,13 @@ def _download(url: str, destination: Path) -> None:
 def _wechat_model_paths() -> list[str]:
     """Return the model files, fetching the missing ones."""
     _WECHAT_DIR.mkdir(parents=True, exist_ok=True)
-    paths = [_WECHAT_DIR / name for name in _WECHAT_FILES]
-    for path in paths:
+    paths = []
+    for name, sha256 in _WECHAT_FILES.items():
+        path = _WECHAT_DIR / name
         if not path.exists():
-            logger.info("Downloading WeChat QR model file %s", path.name)
-            _download(_WECHAT_URL.format(name=path.name), path)
+            logger.info("Downloading WeChat QR model file %s", name)
+            _download(_WECHAT_URL.format(name=name), path, sha256)
+        paths.append(path)
     return [str(path) for path in paths]
 
 

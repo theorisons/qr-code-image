@@ -30,8 +30,8 @@ Power during the timed runs, from `pmset -g batt`: AC Power for 14 images, Batte
 Conclusion: the level with the higher mean score becomes the default, and H stays on a tie. The mean scores are 27.6 for H against 17.5 for M, so `config.ERROR_CORRECTION` is `H`.
 <!-- error-correction:end -->
 
-<!-- video:start -->
-## Video numbers
+<!-- main:start -->
+## Main benchmark
 
 50 images over 5 prompts, content `https://example.com`, error correction level H. Default settings: 30 steps, guidance 7.5, ControlNet 1.3. These are computer scores from `score_image`, on this one Mac. No phone was involved.
 
@@ -65,4 +65,4 @@ Score distribution, in images:
 | a snowy mountain village at night, oil painting | 10 | 48.1 | 5 of 10 (50%) |
 
 Power during the timed runs, from `pmset -g batt`: AC Power for 30 images, Battery Power for 20 images.
-<!-- video:end -->
+<!-- main:end -->

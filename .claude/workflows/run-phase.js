@@ -1,7 +1,7 @@
 export const meta = {
   name: 'run-phase',
   description: 'Run one project phase: a fresh agent per task, a separate agent to test it, then one commit and push',
-  whenToUse: 'Build a phase listed in docs/phases/README.md. Pass {"phase": <number>}.',
+  whenToUse: 'Build a phase listed in docs/how-it-was-built/README.md. Pass {"phase": <number>}.',
   phases: [
     { title: 'Tasks', detail: 'One fresh builder and one fresh tester per task' },
     { title: 'Phase check', detail: 'Full test suite and phase acceptance criteria' },
@@ -9,7 +9,7 @@ export const meta = {
   ],
 }
 
-// Task briefs live in docs/phases/<file>. Keep this manifest in sync with them.
+// Task briefs live in docs/how-it-was-built/<file>. Keep this manifest in sync with them.
 const PHASES = {
   0: { file: '0-smoke.md', commit: null, tasks: ['0.1'] },
   1: { file: '1-score.md', commit: 'feat: add scannability score', tasks: ['1.1', '1.2', '1.3', '1.4', '1.5'] },
@@ -69,7 +69,7 @@ const SHIP_SCHEMA = {
 const phaseId = args && typeof args === 'object' ? args.phase : args
 const current = PHASES[phaseId]
 if (!current) throw new Error(`Unknown phase "${phaseId}". Pass {"phase": <number>} with one of: ${Object.keys(PHASES).join(', ')}`)
-const brief = `docs/phases/${current.file}`
+const brief = `docs/how-it-was-built/${current.file}`
 
 // Optional: {"phase": 1, "from": "1.5"} restarts at a task, keeping earlier tasks' work.
 const from = args && typeof args === 'object' ? args.from : undefined

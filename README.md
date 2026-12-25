@@ -2,6 +2,10 @@
 
 Generate images that hide a scannable QR code, and score how well each one scans.
 
+![A run in the web interface: three pictures of a Japanese village that each hide the same QR code, sorted by score](docs/screenshot.jpg)
+
+The video that presents this project: <https://youtu.be/3bXD5OLVrmM>.
+
 Everything runs on your Mac. Once the models are downloaded, nothing leaves the machine, and both servers listen on `127.0.0.1` only.
 
 ## What it does
@@ -108,6 +112,10 @@ The tables are in [`docs/benchmark.md`](docs/benchmark.md), and the raw data of 
 - **Most images do not scan well**. Over the 50 images of [the benchmark](docs/benchmark.md), at default settings, scores went from 0 to 75, with a mean of 31.5, and none reached 100. The prompt matters a lot: images scoring 50 or more went from 0 of 10 to 6 of 10 depending on the prompt. Generate several images and keep the best one.
 - **Content length**: 58 bytes at most in the interface, at level H. A lower error correction level in "Advanced" leaves more room.
 - **Batch size**: 20 images per run.
+
+## Contributing
+
+Contributions are welcome: [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to run the tests and propose a change.
 
 ## Credits
 

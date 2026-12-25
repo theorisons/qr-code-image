@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from qrimage.generation.models import CONTROLNET, PIPELINE
-from qrimage.scoring.readers import _WECHAT_URL
+from qrimage.scoring.readers import _WECHAT_COMMIT
 
 ROOT = Path(__file__).resolve().parents[2]
 TEXT = (ROOT / "NOTICE.md").read_text()
@@ -138,10 +138,9 @@ def test_models_are_listed_at_the_pinned_revision(source, name, licence):
     assert licence in row
 
 
-def test_wechat_models_are_listed():
-    branch = _WECHAT_URL.split("/")[-2]
+def test_wechat_models_are_listed_at_the_pinned_commit():
     row = next(line for line in section("Models").splitlines() if line.startswith("| [WeChat"))
-    assert branch in row
+    assert _WECHAT_COMMIT in row
     assert "Apache-2.0" in row
 
 

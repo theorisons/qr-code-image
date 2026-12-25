@@ -14,7 +14,7 @@ The weights are downloaded into `models/` on first use. They are not part of thi
 |---|---|---|---|
 | [QR Code Monster v2](https://huggingface.co/monster-labs/control_v1p_sd15_qrcode_monster) (`monster-labs/control_v1p_sd15_qrcode_monster`) | `560fb7b15d0badb409f8cd578a2bfe63bd4b8046` | OpenRAIL++ | `license: openrail++` in the model card at that revision |
 | [DreamShaper 8](https://huggingface.co/Lykon/dreamshaper-8) (`Lykon/dreamshaper-8`) | `a7e52b98680b1ba8ff7bce97c7f9f2e2e5337917` | CreativeML OpenRAIL-M | `license: creativeml-openrail-m` in the model card at that revision |
-| [WeChat QR detector and super-resolution](https://github.com/WeChatCV/opencv_3rdparty/tree/wechat_qrcode) (`detect` and `sr`, in `models/wechat/`) | branch `wechat_qrcode` | Apache-2.0 | `LICENSE` of that branch |
+| [WeChat QR detector and super-resolution](https://github.com/WeChatCV/opencv_3rdparty/tree/3487ef7cde71d93c6a01bb0b84aa0f22c6128f6b) (`detect` and `sr`, in `models/wechat/`) | commit `3487ef7cde71d93c6a01bb0b84aa0f22c6128f6b` of branch `wechat_qrcode` | Apache-2.0 | `LICENSE` of that commit |
 
 Neither Hugging Face repository holds a licence file, so the model cards are the statement of the licence. The full texts are the [CreativeML OpenRAIL-M license](https://huggingface.co/spaces/CompVis/stable-diffusion-license) and, for OpenRAIL++, the [CreativeML Open RAIL++-M license](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md) that Stability AI publishes.
 

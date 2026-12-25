@@ -7,6 +7,7 @@ Shared interfaces. Tasks read the parts they need and keep this file true.
 ```
 AGENTS.md                   rules and commands for agents
 README.md                   what the project does, install, usage
+CONTRIBUTING.md             how to propose a change
 NOTICE.md                   licences of code and models
 pyproject.toml              uv project, Python 3.12, package in backend/qrimage
 qr                          launcher: start, stop, score, try, demo
@@ -35,7 +36,7 @@ frontend/                   Next.js 16, TypeScript, Tailwind
   tests/unit/               tests with no browser
   tests/e2e/                Playwright tests
   tests/real/               Playwright test on the real backend and GPU
-docs/phases/                one brief per phase
+docs/how-it-was-built/      how the project was built, one brief per phase
 .claude/workflows/run-phase.js   runs one phase
 outputs/                    generated runs (git-ignored)
 models/                     downloaded weights (git-ignored)
@@ -207,7 +208,7 @@ Every job ends with exactly one of `job_done`, `job_cancelled` or `job_error`, s
 
 ## Benchmark
 
-`python -m qrimage.benchmark error-correction [--limit N]` measures the next images of the comparison of levels H and M, at most `MAX_BATCH` (4) per command, adding each to `docs/benchmark.json` as soon as it is done, so run it again until no image is left. `python -m qrimage.benchmark video [--limit N]` does the same for the 50 images of the video numbers, on default settings. `python -m qrimage.benchmark report` rewrites the sections between the `error-correction` and `video` markers of `docs/benchmark.md` and between the `measured-results` markers of `README.md`, and leaves the rest of those files alone. `docs/benchmark.json` holds one key per measurement. The `images` of `error_correction` give per image `level`, `prompt`, `seed`, `version`, `canvas`, `seconds`, `score`, `successful_reads`, `total_reads` and `power`, the source named by `pmset -g batt`. The `images` of `video` give the same without `level`, which is on the section. Images are saved in `outputs/benchmark/`.
+`python -m qrimage.benchmark error-correction [--limit N]` measures the next images of the comparison of levels H and M, at most `MAX_BATCH` (4) per command, adding each to `docs/benchmark.json` as soon as it is done, so run it again until no image is left. `python -m qrimage.benchmark main [--limit N]` does the same for the 50 images of the main benchmark, on default settings. `python -m qrimage.benchmark report` rewrites the sections between the `error-correction` and `main` markers of `docs/benchmark.md` and between the `measured-results` markers of `README.md`, and leaves the rest of those files alone. `docs/benchmark.json` holds one key per measurement. The `images` of `error_correction` give per image `level`, `prompt`, `seed`, `version`, `canvas`, `seconds`, `score`, `successful_reads`, `total_reads` and `power`, the source named by `pmset -g batt`. The `images` of `main` give the same without `level`, which is on the section. Images are saved in `outputs/benchmark/`.
 
 ## Start and stop
 

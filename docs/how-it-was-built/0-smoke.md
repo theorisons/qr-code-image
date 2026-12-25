@@ -17,7 +17,7 @@ Acceptance:
 ## Phase acceptance
 
 - `python3 .smoke-test/hello.py` prints `smoke ok`.
-- `.claude/workflows/run-phase.js` lists one brief file per phase, and every listed file exists in `docs/phases/`.
+- `.claude/workflows/run-phase.js` lists one brief file per phase, and every listed file exists in `docs/how-it-was-built/`.
 
 ## What the user checks
 

@@ -250,7 +250,7 @@
       "negative_prompt": "blurry, low quality, deformed"
     }
   },
-  "video": {
+  "main": {
     "images": [
       {
         "prompt": "a watercolor painting of a forest",
